@@ -1,0 +1,87 @@
+{
+  "success": true,
+  "data": [
+    {
+      "_id": "65a12f1a9c7b2a0012a11111",
+      "name": "Pit-001",
+      "depth": 2.5,
+      "roadside": "LHS",
+      "roadoffset": 1.2,
+      "latitude": 28.5899,
+      "longitude": 77.3121,
+      "chainageNumber": 120,
+      "isManHole": false,
+      "blockcode": {
+        "_id": "65a10bc89c7b2a0012b22222",
+        "name": "Block-A"
+      },
+      "images": [
+        "https://example.com/images/pit1_1.jpg",
+        "https://example.com/images/pit1_2.jpg",
+        "https://example.com/images/pit1_3.jpg",
+        "https://example.com/images/pit1_4.jpg",
+        "https://example.com/images/pit1_5.jpg"
+      ],
+      "videos": [
+        "https://example.com/videos/pit1_video.mp4"
+      ],
+      "createdBy": "65a09ef89c7b2a0012c33333",
+      "createdAt": "2026-01-10T08:45:21.000Z",
+      "updatedAt": "2026-01-10T08:45:21.000Z"
+    },
+    {
+      "_id": "65a12f1a9c7b2a0012a11112",
+      "name": "Pit-002",
+      "depth": 3.0,
+      "roadside": "RHS",
+      "roadoffset": 0.8,
+      "latitude": 28.5906,
+      "longitude": 77.3148,
+      "chainageNumber": 245,
+      "isManHole": true,
+      "blockcode": {
+        "_id": "65a10bc89c7b2a0012b22222",
+        "name": "Block-A"
+      },
+      "images": [
+        "https://example.com/images/pit2_1.jpg",
+        "https://example.com/images/pit2_2.jpg",
+        "https://example.com/images/pit2_3.jpg",
+        "https://example.com/images/pit2_4.jpg",
+        "https://example.com/images/pit2_5.jpg"
+      ],
+      "videos": [],
+      "createdBy": "65a09ef89c7b2a0012c33333",
+      "createdAt": "2026-01-11T06:22:10.000Z",
+      "updatedAt": "2026-01-11T06:22:10.000Z"
+    },
+    {
+      "_id": "65a12f1a9c7b2a0012a11113",
+      "name": "Pit-003",
+      "depth": 1.8,
+      "roadside": "LHS",
+      "roadoffset": 1.5,
+      "latitude": 28.5882,
+      "longitude": 77.3104,
+      "chainageNumber": 390,
+      "isManHole": false,
+      "blockcode": {
+        "_id": "65a10bc89c7b2a0012b33333",
+        "name": "Block-B"
+      },
+      "images": [
+        "https://example.com/images/pit3_1.jpg",
+        "https://example.com/images/pit3_2.jpg",
+        "https://example.com/images/pit3_3.jpg",
+        "https://example.com/images/pit3_4.jpg",
+        "https://example.com/images/pit3_5.jpg"
+      ],
+      "videos": [
+        "https://example.com/videos/pit3_video.mp4"
+      ],
+      "createdBy": "65a09ef89c7b2a0012c44444",
+      "createdAt": "2026-01-12T10:10:05.000Z",
+      "updatedAt": "2026-01-12T10:10:05.000Z"
+    }
+  ]
+}

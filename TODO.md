@@ -1,0 +1,9 @@
+- [x] Update UserType interface to match API data (_id, blockCodes as string[], createdAt as string, add __v)
+- [x] Import authService and toast functions
+- [x] Add loading state for fetching users
+- [x] Fetch users on component mount using getAllUsers
+- [x] Modify handleCreateUser to call updateUserProfile for edit mode with toast notifications
+- [x] Change specialCode to blockCodes in CreateUserPopup form (comma-separated input)
+- [x] Update table display to show blockCodes as a list
+- [x] Update search functionality to include blockCodes
+- [x] Update table headers and cells for blockCodes
