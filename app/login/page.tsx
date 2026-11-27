@@ -99,7 +99,7 @@ const LoginPage = () => {
                 </svg>
               </div>
               <h1 className="text-4xl font-black text-white tracking-tighter mb-2 italic">
-                TECH<span className="text-blue-500 not-italic">CULTURE</span>
+                SURVEY<span className="text-blue-500 not-italic">MAP</span>
               </h1>
               <div className="h-1 w-12 bg-blue-500 mx-auto rounded-full mb-4"></div>
               <p className="text-slate-400 text-sm font-medium uppercase tracking-[0.2em]">Map Systems Portal</p>

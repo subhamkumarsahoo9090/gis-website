@@ -84,7 +84,7 @@ export function Header() {
                 <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
               </svg>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight">TechCulture Map</h1>
+            <h1 className="text-2xl font-bold tracking-tight">Survey Map</h1>
           </div>
           
           <form onSubmit={handleSearch} className="relative" style={{ marginLeft: 200 }}>
@@ -179,7 +179,7 @@ export function Header() {
           </button>
           <div className="text-right">
             <div className="text-sm font-medium">Welcome:</div>
-            <div className="text-xs opacity-90">info@techculture.ai</div>
+            <div className="text-xs opacity-90">Survey Admin</div>
           </div>
           
           <button className="p-2.5 hover:bg-white/20 rounded-lg transition-all duration-200 backdrop-blur-sm hover:scale-105" title="Notifications">

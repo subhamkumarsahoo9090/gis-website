@@ -469,7 +469,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
             </div>
             <h3 className="text-2xl font-bold text-gray-900">Enable Location Access</h3>
             <p className="text-gray-600">
-              TechCulture Map needs your location to show where you are on the map and provide personalized results.
+              Survey Map needs your location to show where you are on the map and provide personalized results.
             </p>
             <div className="flex gap-3 pt-4">
               <button

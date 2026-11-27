@@ -8,8 +8,8 @@ import { Toaster } from 'react-hot-toast';
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Tech Culture Maps",
-  description: "Interactive mapping application for visualizing tech culture data",
+  title: "Survey Map",
+  description: "Interactive mapping application for field survey data",
   icons: {
     icon: [
       // Basic favicon

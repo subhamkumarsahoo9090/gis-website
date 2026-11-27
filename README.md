@@ -1,6 +1,6 @@
-# Tech Culture Maps
+# Survey Map
 
-An interactive mapping application built with Next.js 14 for visualizing tech culture data.
+An interactive mapping application built with Next.js 14 for field survey data.
 
 ## Features
 
@@ -31,7 +31,7 @@ An interactive mapping application built with Next.js 14 for visualizing tech cu
 1. Clone the repository or navigate to the project directory:
 
 ```bash
-cd /Applications/projects/techculturemaps
+cd gis-website
 ```
 
 2. Install dependencies:
@@ -51,7 +51,7 @@ npm run dev
 ## Project Structure
 
 ```
-techculturemaps/
+gis-website/
 ├── app/                    # Next.js app directory
 │   ├── layout.tsx         # Root layout
 │   ├── page.tsx           # Home page
