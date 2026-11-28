@@ -30,14 +30,16 @@ export function LayerGroup({ title, layers, defaultExpanded = false }: LayerGrou
   };
 
   return (
-    <div className="border-2 border-gray-200 rounded-xl overflow-hidden bg-white shadow-md hover:shadow-lg transition-shadow duration-300">
+    <div className="border border-[#e6e8ee] rounded-[6px] overflow-hidden bg-white">
       <button
+        type="button"
         onClick={() => setIsExpanded(!isExpanded)}
-        className="w-full px-4 py-3 bg-gradient-to-r from-gray-50 to-gray-100 hover:from-indigo-50 hover:to-purple-50 flex items-center justify-between text-sm font-semibold text-gray-800 transition-all duration-200 group"
+        aria-expanded={isExpanded}
+        className="w-full px-3.5 py-3 bg-white hover:bg-[#fafafa] flex items-center justify-between text-sm font-semibold text-gray-800 transition-colors duration-200"
       >
-        <span className="group-hover:text-indigo-700 transition-colors">{title}</span>
+        <span>{title}</span>
         <svg
-          className={`w-4 h-4 transition-transform duration-300 group-hover:text-indigo-600 ${
+          className={`w-4 h-4 text-gray-500 transition-transform duration-200 ${
             isExpanded ? "rotate-180" : ""
           }`}
           fill="none"
@@ -54,7 +56,7 @@ export function LayerGroup({ title, layers, defaultExpanded = false }: LayerGrou
       </button>
 
       {isExpanded && (
-        <div className="p-3 space-y-2 bg-gradient-to-b from-white to-gray-50">
+        <div className="border-t border-[#eef0f3] px-3 py-3 bg-white">
           {layers}
         </div>
       )}

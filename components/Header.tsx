@@ -75,16 +75,16 @@ export function Header() {
 
   return (
     <>
-      <header className="bg-[#534686] text-white px-6 py-4 shadow-2xl">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-4">
+      <header className="bg-[#534686] text-white px-4 h-12 shadow-md">
+        <div className="flex items-center justify-between h-full">
+          <div className="flex items-center space-x-3">
           <div className="flex items-center space-x-2">
-            <div className="bg-white/20 p-2 rounded-lg backdrop-blur-sm">
-              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+            <div className="bg-white/20 p-1 rounded-[6px] backdrop-blur-sm">
+              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
               </svg>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight">Survey Map</h1>
+            <h1 className="text-base font-bold tracking-tight leading-none">Survey Map</h1>
           </div>
           
           <form onSubmit={handleSearch} className="relative" style={{ marginLeft: 200 }}>
@@ -166,38 +166,38 @@ export function Header() {
           </form>
         </div>
         
-        <div className="flex items-center space-x-4">
+        <div className="flex items-center space-x-3">
           {/* Customer Support Icon */}
           <button
-            className="relative p-2 rounded-lg hover:bg-purple-100 group transition"
+            className="relative p-1 rounded-[6px] hover:bg-white/15 group transition"
             title="Customer Support"
             onClick={() => setShowSupport((v) => !v)}
           >
-            <svg className="w-7 h-7 text-white group-hover:text-purple-700 transition" fill="currentColor" viewBox="0 0 24 24">
+            <svg className="w-5 h-5 text-white transition" fill="currentColor" viewBox="0 0 24 24">
               <path d="M12 2C6.48 2 2 6.48 2 12c0 4.41 3.59 8 8 8 1.85 0 3.55-.63 4.9-1.69l3.87 1.01a1 1 0 001.22-1.22l-1.01-3.87A7.963 7.963 0 0022 12c0-5.52-4.48-10-10-10zm-1 14h-2v-2h2v2zm0-4h-2V7h2v5z" />
             </svg>
           </button>
-          <div className="text-right">
-            <div className="text-sm font-medium">Welcome:</div>
-            <div className="text-xs opacity-90">Survey Admin</div>
+          <div className="text-right leading-none">
+            <div className="text-xs font-medium leading-tight">Welcome:</div>
+            <div className="text-[11px] opacity-90 leading-tight">Survey Admin</div>
           </div>
           
-          <button className="p-2.5 hover:bg-white/20 rounded-lg transition-all duration-200 backdrop-blur-sm hover:scale-105" title="Notifications">
+          <button className="p-1.5 hover:bg-white/20 rounded-[6px] transition-colors duration-200" title="Notifications">
             <div className="relative">
-              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                 <path d="M10 2a6 6 0 00-6 6v3.586l-.707.707A1 1 0 004 14h12a1 1 0 00.707-1.707L16 11.586V8a6 6 0 00-6-6zM10 18a3 3 0 01-3-3h6a3 3 0 01-3 3z" />
               </svg>
-              <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center font-semibold shadow-lg animate-pulse">3</span>
+              <span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[10px] rounded-full h-4 w-4 flex items-center justify-center font-semibold">3</span>
             </div>
           </button>
           
           <div className="relative">
             <button 
               onClick={() => setIsProfileOpen(!isProfileOpen)}
-              className="p-2.5 hover:bg-white/20 rounded-lg transition-all duration-200 backdrop-blur-sm hover:scale-105 border-2 border-white/30" 
+              className="p-1.5 hover:bg-white/20 rounded-[6px] transition-colors duration-200 border border-white/40" 
               title="Profile"
             >
-              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
+              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
                 <path fillRule="evenodd" d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" clipRule="evenodd" />
               </svg>
             </button>

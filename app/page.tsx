@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useState, useEffect } from "react";
-import { AppContextProvider, useAuth } from "@/context/contextProvider";
+import { useAuth } from "@/context/contextProvider";
 import { Sidebar } from "@/components/Sidebar";
 import { Header } from "@/components/Header";
 import { Toolbar } from "@/components/Toolbar";
@@ -38,7 +38,7 @@ function HomeContent() {
   const [ofcData, setOfcData] = useState<OFC[]>([]);
   const [trenchData, setTrenchData] = useState<Trench[]>([]);
   const [couplerData, setCouplerData] = useState<any[]>([]);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [pitCoordinate, setPitCoordinate] = useState<any[]>([]);
   const [blowingManholes, setBlowingManholes] = useState<any[]>([]);
   const { pitUpdateFlag, manholeUpdateFlag, ofcUpdateFlag, trenchUpdateFlag, couplerUpdateFlag, pitCoordinateUpdateFlag, blowingManholesUpdateFlag } = useAuth();
@@ -251,9 +251,5 @@ function HomeContent() {
 }
 
 export default function Home() {
-  return (
-    <AppContextProvider>
-      <HomeContent />
-    </AppContextProvider>
-  );
+  return <HomeContent />;
 }

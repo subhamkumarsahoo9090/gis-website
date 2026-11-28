@@ -729,13 +729,11 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                 })}
               >
                 <Popup maxWidth={320}>
-                  <div className="text-sm">
-                    <strong className="text-green-600">Trench Start</strong>
-                    <br />
-                    <span className="text-gray-600">Pit: {trench.startPit.name}</span>
-                    <br />
-                    <PitSummaryPopup pit={trench.startPit} onMoreClick={handleTrenchMoreClick1} />
-                  </div>
+                  <PitSummaryPopup
+                    pit={trench.startPit}
+                    caption="Trench Start"
+                    onMoreClick={handleTrenchMoreClick1}
+                  />
                 </Popup>
               </Marker>
 
@@ -749,13 +747,11 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                 })}
               >
                 <Popup maxWidth={320}>
-                  <div className="text-sm">
-                    <strong className="text-red-600">Trench End</strong>
-                    <br />
-                    <span className="text-gray-600">Pit: {trench.endPit.name}</span>
-                    <br />
-                    <PitSummaryPopup pit={trench.endPit} onMoreClick={handleTrenchMoreClick1} />
-                  </div>
+                  <PitSummaryPopup
+                    pit={trench.endPit}
+                    caption="Trench End"
+                    onMoreClick={handleTrenchMoreClick1}
+                  />
                 </Popup>
               </Marker>
             </div>

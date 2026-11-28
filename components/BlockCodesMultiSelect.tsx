@@ -30,6 +30,7 @@ interface BlockCodesMultiSelectProps {
   maxSelections?: number;
   showCount?: boolean;
   variant?: "default" | "compact" | "pills";
+  embedded?: boolean;
 }
 
 const BlockCodesMultiSelect: React.FC<BlockCodesMultiSelectProps> = ({
@@ -43,11 +44,11 @@ const BlockCodesMultiSelect: React.FC<BlockCodesMultiSelectProps> = ({
   disabled = false,
   maxSelections,
   showCount = true,
-  variant = "default"
+  variant = "default",
+  embedded = false,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [dropdownPosition, setDropdownPosition] = useState<'below' | 'above'>('below');
   const containerRef = useRef<HTMLDivElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -83,17 +84,6 @@ const BlockCodesMultiSelect: React.FC<BlockCodesMultiSelectProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  // Calculate dropdown position
-  useEffect(() => {
-    if (isOpen && containerRef.current) {
-      const rect = containerRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const spaceAbove = rect.top;
-      
-      setDropdownPosition(spaceBelow < 300 && spaceAbove > spaceBelow ? 'above' : 'below');
-    }
-  }, [isOpen]);
-
   // Handle selection
   const handleSelect = (blockId: string) => {
     if (disabled) return;
@@ -115,30 +105,6 @@ const BlockCodesMultiSelect: React.FC<BlockCodesMultiSelectProps> = ({
     onChange([]);
   };
 
-  // Handle select all
-  const handleSelectAll = () => {
-    if (disabled) return;
-    
-    const allIds = options.map(option => option._id);
-    if (maxSelections) {
-      onChange(allIds.slice(0, maxSelections));
-    } else {
-      onChange(allIds);
-    }
-  };
-
-  // Handle quick select
-  const handleQuickSelect = (count: number) => {
-    if (disabled) return;
-    
-    const availableIds = options
-      .filter(option => !value.includes(option._id))
-      .slice(0, count)
-      .map(option => option._id);
-    
-    onChange([...value, ...availableIds]);
-  };
-
   // Render compact variant
   if (variant === "compact") {
     return (
@@ -158,7 +124,7 @@ const BlockCodesMultiSelect: React.FC<BlockCodesMultiSelectProps> = ({
           {selectedOptions.map(option => (
             <div
               key={option._id}
-              className="flex items-center gap-1 bg-blue-50 text-blue-700 px-2 py-1 rounded-md text-sm"
+              className="flex items-center gap-1 bg-blue-50 text-blue-700 px-2 py-1 rounded-[6px] text-sm"
             >
               {option.code}
               <button
@@ -187,7 +153,7 @@ const BlockCodesMultiSelect: React.FC<BlockCodesMultiSelectProps> = ({
 
         {/* Dropdown for compact variant */}
         {isOpen && !disabled && (
-          <div className="absolute z-50 mt-1 w-full max-w-sm bg-white rounded-lg shadow-lg border">
+          <div className="absolute z-50 mt-1 w-full max-w-sm bg-white rounded-[6px] shadow-lg border">
             {/* Dropdown content - same as default variant */}
             {/* ... */}
           </div>
@@ -216,7 +182,7 @@ const BlockCodesMultiSelect: React.FC<BlockCodesMultiSelectProps> = ({
           )}
         </div>
 
-        <div className={`min-h-[44px] p-2 border rounded-lg transition-colors ${
+        <div className={`min-h-[44px] p-2 border rounded-[6px] transition-colors ${
           disabled 
             ? 'bg-gray-50 border-gray-200' 
             : error 
@@ -269,8 +235,13 @@ const BlockCodesMultiSelect: React.FC<BlockCodesMultiSelectProps> = ({
 
   // Default variant
   return (
-    <div className="space-y-2" ref={containerRef}>
-      {/* Label */}
+    <div className={embedded ? "min-w-0" : "space-y-2"} ref={containerRef}>
+      {embedded ? (
+        <span className="block text-xs font-medium text-gray-600 mb-1">
+          {label}
+          {required && <span className="text-red-500"> *</span>}
+        </span>
+      ) : (
       <div className="flex items-center justify-between">
         <label className="block text-sm font-semibold text-gray-700 flex items-center gap-2">
           <Tag className="w-4 h-4" />
@@ -294,14 +265,15 @@ const BlockCodesMultiSelect: React.FC<BlockCodesMultiSelectProps> = ({
           </button>
         )}
       </div>
+      )}
 
       {/* Selected chips */}
-      {selectedOptions.length > 0 && (
-        <div className="flex flex-wrap gap-2 p-3 bg-gray-50 rounded-xl border border-gray-200">
+      {!embedded && selectedOptions.length > 0 && (
+        <div className="flex flex-wrap gap-2 p-3 bg-gray-50 rounded-[6px] border border-gray-200">
           {selectedOptions.map(option => (
             <div
               key={option._id}
-              className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-lg border border-blue-200 shadow-sm group"
+              className="flex items-center gap-2 bg-white px-3 py-1.5 rounded-[6px] border border-blue-200 shadow-sm group"
             >
               <span className="text-sm font-medium text-blue-700">
                 {option.code}
@@ -325,132 +297,75 @@ const BlockCodesMultiSelect: React.FC<BlockCodesMultiSelectProps> = ({
         </div>
       )}
 
-      {/* Search and dropdown toggle */}
-      <div className="relative">
-        <div className={`relative ${disabled ? 'opacity-50 cursor-not-allowed' : ''}`}>
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
-          <input
-            type="text"
-            placeholder={placeholder}
-            className="w-full pl-10 pr-10 py-2.5 border rounded-xl focus:ring-2 focus:ring-blue-400 focus:border-blue-400 outline-none transition-all bg-white disabled:cursor-not-allowed"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onFocus={() => !disabled && setIsOpen(true)}
-            disabled={disabled}
-          />
-          <button
-            type="button"
-            onClick={() => !disabled && setIsOpen(!isOpen)}
-            className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 disabled:hover:text-gray-400"
-            disabled={disabled}
-          >
-            <ChevronsUpDown className="w-4 h-4" />
-          </button>
-        </div>
+      <div className={`relative w-full ${embedded ? "" : "max-w-xs"}`}>
+        <button
+          type="button"
+          onClick={() => !disabled && setIsOpen((open) => !open)}
+          disabled={disabled}
+          className="h-10 w-full px-3 text-sm border border-[#e6e8ee] rounded-[6px] bg-white text-left flex items-center justify-between gap-2 disabled:opacity-50"
+        >
+          <span className={value.length ? "text-gray-900 truncate" : "text-gray-400 truncate"}>
+            {value.length
+              ? `${value.length} block code${value.length === 1 ? "" : "s"} selected`
+              : placeholder}
+          </span>
+          <ChevronsUpDown className="w-4 h-4 shrink-0 text-gray-400" />
+        </button>
 
-        {/* Dropdown */}
         {isOpen && !disabled && (
           <div
             ref={dropdownRef}
-            className={`absolute ${
-              dropdownPosition === 'below' ? 'top-full mt-1' : 'bottom-full mb-1'
-            } left-0 right-0 bg-white border border-gray-200 rounded-xl shadow-lg z-50`}
-            style={{ maxHeight: '300px' }}
+            className="absolute left-0 top-full mt-1 w-full bg-white border border-[#e6e8ee] rounded-[6px] shadow-lg z-50"
           >
-            {/* Search results */}
-            <div className="p-2">
+            <div className="p-2 border-b border-[#eef0f3]">
+              <div className="relative">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 w-3.5 h-3.5" />
+                <input
+                  type="text"
+                  placeholder="Search block codes"
+                  className="h-8 w-full pl-8 pr-2 text-sm border border-[#e6e8ee] rounded-[6px] outline-none focus:border-[#6B5FCF]"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  autoFocus
+                />
+              </div>
+            </div>
+            <div className="max-h-44 overflow-y-auto py-1">
               {filteredOptions.length === 0 ? (
-                <div className="text-center py-4 text-gray-500 text-sm">
-                  No block codes found
-                </div>
+                <div className="px-3 py-3 text-sm text-gray-500">No block codes found</div>
               ) : (
-                <div className="space-y-1 max-h-48 overflow-y-auto">
-                  {filteredOptions.map(option => {
-                    const isSelected = value.includes(option._id);
-                    const isDisabled = maxSelections && value.length >= maxSelections && !isSelected;
-                    
-                    return (
-                      <div
-                        key={option._id}
-                        onClick={() => !isDisabled && handleSelect(option._id)}
-                        className={`p-3 rounded-lg cursor-pointer transition-all ${
-                          isDisabled
-                            ? 'opacity-50 cursor-not-allowed bg-gray-50'
-                            : isSelected
-                            ? 'bg-blue-50 border border-blue-200 hover:bg-blue-100'
-                            : 'hover:bg-gray-50'
+                filteredOptions.map((option) => {
+                  const isSelected = value.includes(option._id);
+                  const isDisabled = Boolean(maxSelections && value.length >= maxSelections && !isSelected);
+                  return (
+                    <button
+                      key={option._id}
+                      type="button"
+                      disabled={isDisabled}
+                      onClick={() => handleSelect(option._id)}
+                      className={`w-full px-2.5 py-1.5 text-left text-sm flex items-center gap-2 disabled:opacity-40 ${
+                        isSelected ? "bg-[#f4f2fc] text-[#6B5FCF]" : "text-gray-700 hover:bg-[#f6f7f9]"
+                      }`}
+                    >
+                      <span
+                        className={`w-4 h-4 shrink-0 rounded-[4px] border flex items-center justify-center ${
+                          isSelected ? "bg-[#6B5FCF] border-[#6B5FCF]" : "border-gray-300 bg-white"
                         }`}
                       >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className={`w-4 h-4 rounded border flex items-center justify-center ${
-                              isSelected 
-                                ? 'bg-blue-500 border-blue-500' 
-                                : 'border-gray-300'
-                            }`}>
-                              {isSelected && (
-                                <Check className="w-3 h-3 text-white" />
-                              )}
-                            </div>
-                            <div>
-                              <span className={`font-medium ${
-                                isSelected ? 'text-blue-700' : 'text-gray-700'
-                              }`}>
-                                {option.code}
-                              </span>
-                              {option.name && (
-                                <p className="text-xs text-gray-500 mt-0.5">
-                                  {option.name}
-                                </p>
-                              )}
-                            </div>
-                          </div>
-                          {isSelected && (
-                            <div className="px-2 py-0.5 bg-blue-100 text-blue-700 text-xs font-medium rounded-full">
-                              Selected
-                            </div>
-                          )}
-                          {isDisabled && (
-                            <div className="text-xs text-gray-400">
-                              Max reached
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                        {isSelected && <Check className="w-3 h-3 text-white" />}
+                      </span>
+                      <span className="truncate">{option.code}</span>
+                    </button>
+                  );
+                })
               )}
             </div>
-
-            {/* Quick actions */}
-            {options.length > 0 && !maxSelections && (
-              <div className="border-t border-gray-100 p-2 bg-gray-50 rounded-b-xl">
-                <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleQuickSelect(3)}
-                    className="text-xs px-3 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors"
-                  >
-                    Add 3 more
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleSelectAll}
-                    className="text-xs px-3 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg transition-colors flex items-center gap-1"
-                  >
-                    <Plus className="w-3 h-3" />
-                    Select all ({options.length})
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         )}
       </div>
 
       {/* Helper text and error */}
-      <div className="flex items-start justify-between">
+      {!embedded && <div className="flex items-start justify-between">
         <div>
           {error ? (
             <p className="text-xs text-red-600 flex items-center gap-1">
@@ -477,7 +392,7 @@ const BlockCodesMultiSelect: React.FC<BlockCodesMultiSelectProps> = ({
             {value.length}/{maxSelections}
           </div>
         )}
-      </div>
+      </div>}
     </div>
   );
 };

@@ -84,45 +84,30 @@ export function PitDetailModalDetails({
   return (
     <div className="space-y-6">
       {/* Specifications Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-xl border border-purple-200">
-          <p className="text-sm text-purple-700 font-semibold mb-1">Depth</p>
-          <p className="text-2xl font-bold text-gray-900">{pit.depth || 0}m</p>
-        </div>
-        <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-xl border border-blue-200">
-          <p className="text-sm text-blue-700 font-semibold mb-1">Road Offset</p>
-          <p className="text-2xl font-bold text-gray-900">{pit.roadoffset || 0}m</p>
-        </div>
-        <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-xl border border-green-200">
-          <p className="text-sm text-green-700 font-semibold mb-1">Chainage</p>
-          <p className="text-2xl font-bold text-gray-900">{pit.chainageNumber || 'N/A'}</p>
-        </div>
-        <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-xl border border-orange-200">
-          <p className="text-sm text-orange-700 font-semibold mb-1">Roadside</p>
-          <p className="text-2xl font-bold text-gray-900">{pit.roadside || 'N/A'}</p>
-        </div>
+      <div className="grid grid-cols-4 gap-2">
+        {[
+          ["Depth", `${pit.depth || 0}m`],
+          ["Road Offset", `${pit.roadoffset || 0}m`],
+          ["Chainage", String(pit.chainageNumber || "N/A")],
+          ["Roadside", pit.roadside || "N/A"],
+        ].map(([label, value]) => (
+          <div key={label} className="bg-white border border-[#e6e8ee] rounded-[6px] px-2 py-2 min-w-0">
+            <p className="text-[11px] text-gray-500 truncate">{label}</p>
+            <p className="text-sm font-semibold text-gray-900 truncate">{value}</p>
+          </div>
+        ))}
       </div>
 
       {/* Detailed Info */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 gap-4">
         <div className="space-y-4">
           <h3 className="font-bold text-lg text-gray-800">Location Details</h3>
           <div className="space-y-3">
             <div>
               <label className="block text-sm font-medium text-gray-600 mb-1">Coordinates</label>
-              <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-red-500"></div>
-                  <span className="font-mono text-sm text-gray-700">
-                    Lat: {pit.latitude?.toFixed(6) || 'N/A'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 mt-2">
-                  <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-                  <span className="font-mono text-sm text-gray-700">
-                    Lng: {pit.longitude?.toFixed(6) || 'N/A'}
-                  </span>
-                </div>
+              <div className="bg-[#f6f7f9] px-2.5 py-2 rounded-[6px] border border-[#e6e8ee] text-sm text-gray-800 flex items-center gap-4">
+                <span className="min-w-0 truncate">Lat: {pit.latitude?.toFixed(6) || "N/A"}</span>
+                <span className="min-w-0 truncate">Lng: {pit.longitude?.toFixed(6) || "N/A"}</span>
               </div>
             </div>
 
@@ -146,64 +131,18 @@ export function PitDetailModalDetails({
                   </div>
                 </div>
               ) : blockInfo ? (
-                <div className="bg-gradient-to-br from-indigo-50 to-purple-50 p-4 rounded-xl border border-indigo-200 shadow-sm">
-                  {/* Block Code Badge */}
-                  <div className="mb-3">
-                    <div className="inline-flex items-center gap-2 px-3 py-1 bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-full text-sm font-semibold">
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                      Block Code: {pit.blockcode}
+                <div className="bg-white border border-[#e6e8ee] rounded-[6px] overflow-hidden">
+                  {[
+                    ["Block code", pit.blockcode || "N/A"],
+                    ["Region", blockInfo.region?.name || "N/A"],
+                    ["Province", blockInfo.province?.name || "N/A"],
+                    ["Block", blockInfo.block?.name || "N/A"],
+                  ].map(([label, value]) => (
+                    <div key={label} className="flex items-center justify-between gap-3 px-2.5 py-1.5 border-b border-[#eef0f3] last:border-0">
+                      <span className="text-[11px] text-gray-500 shrink-0">{label}</span>
+                      <span className="text-xs font-medium text-gray-900 text-right break-all">{value}</span>
                     </div>
-                  </div>
-
-                  {/* Hierarchy Visualization */}
-                  <div className="space-y-4">
-                    {/* Region Level */}
-                    <div className="flex items-center gap-3">
-                      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-blue-500 to-cyan-500 flex items-center justify-center">
-                        <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                        </svg>
-                      </div>
-                      <div className="flex-1">
-                        <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Region</div>
-                        <div className="font-semibold text-gray-800">{blockInfo.region?.name || 'N/A'}</div>
-                      </div>
-                    </div>
-
-                    {/* Connector Line */}
-                    <div className="ml-4 pl-3 border-l-2 border-dashed border-gray-300 h-4"></div>
-
-                    {/* Province Level */}
-                    <div className="flex items-center gap-3">
-                      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-green-500 to-emerald-500 flex items-center justify-center">
-                        <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-                        </svg>
-                      </div>
-                      <div className="flex-1">
-                        <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Province</div>
-                        <div className="font-semibold text-gray-800">{blockInfo.province?.name || 'N/A'}</div>
-                      </div>
-                    </div>
-
-                    {/* Connector Line */}
-                    <div className="ml-4 pl-3 border-l-2 border-dashed border-gray-300 h-4"></div>
-
-                    {/* Block Level */}
-                    <div className="flex items-center gap-3">
-                      <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 flex items-center justify-center">
-                        <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-                        </svg>
-                      </div>
-                      <div className="flex-1">
-                        <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Block</div>
-                        <div className="font-semibold text-gray-800">{blockInfo.block?.name || 'N/A'}</div>
-                      </div>
-                    </div>
-                  </div>
+                  ))}
 
                   {/* Additional Block Info */}
                   {blockInfo.block?.description && (
@@ -251,37 +190,25 @@ export function PitDetailModalDetails({
         <div className="space-y-4">
           <h3 className="font-bold text-lg text-gray-800">Features</h3>
           <div className="space-y-3">
-            <div className="flex items-center justify-between p-4 bg-gradient-to-r from-gray-50 to-gray-100 rounded-xl border border-gray-200 hover:border-gray-300 transition-colors">
-              <div className="flex items-center gap-3">
-                <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${pit.isManHole ? 'bg-green-100 text-green-600' : 'bg-gray-200 text-gray-600'}`}>
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                  </svg>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="min-w-0 p-2.5 bg-white rounded-[6px] border border-[#e6e8ee]">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-sm font-medium text-gray-800 truncate">Man Hole</span>
+                  <span className="shrink-0 px-1.5 py-0.5 rounded-[6px] text-[11px] font-semibold bg-[#f6f7f9] text-gray-700 border border-[#e6e8ee]">
+                    {pit.isManHole ? "Active" : "Inactive"}
+                  </span>
                 </div>
-                <div>
-                  <span className="font-medium text-gray-800">Man Hole</span>
-                  <p className="text-sm text-gray-500">Access point for maintenance</p>
-                </div>
+                <p className="text-[11px] text-gray-500 mt-1">Access point for maintenance</p>
               </div>
-              <span className={`px-4 py-2 rounded-full text-sm font-semibold ${pit.isManHole ? 'bg-green-100 text-green-800 border border-green-200' : 'bg-gray-200 text-gray-800 border border-gray-300'}`}>
-                {pit.isManHole ? 'Active' : 'Inactive'}
-              </span>
-            </div>
-            <div className="flex items-center justify-between p-4 bg-gradient-to-r from-gray-50 to-gray-100 rounded-xl border border-gray-200 hover:border-gray-300 transition-colors">
-              <div className="flex items-center gap-3">
-                <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${pit.isCoupler ? 'bg-blue-100 text-blue-600' : 'bg-gray-200 text-gray-600'}`}>
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-                  </svg>
+              <div className="min-w-0 p-2.5 bg-white rounded-[6px] border border-[#e6e8ee]">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-sm font-medium text-gray-800 truncate">Coupler</span>
+                  <span className="shrink-0 px-1.5 py-0.5 rounded-[6px] text-[11px] font-semibold bg-[#f6f7f9] text-gray-700 border border-[#e6e8ee]">
+                    {pit.isCoupler ? "Active" : "Inactive"}
+                  </span>
                 </div>
-                <div>
-                  <span className="font-medium text-gray-800">Coupler</span>
-                  <p className="text-sm text-gray-500">Connection point for cables</p>
-                </div>
+                <p className="text-[11px] text-gray-500 mt-1">Connection point for cables</p>
               </div>
-              <span className={`px-4 py-2 rounded-full text-sm font-semibold ${pit.isCoupler ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-gray-200 text-gray-800 border border-gray-300'}`}>
-                {pit.isCoupler ? 'Active' : 'Inactive'}
-              </span>
             </div>
 
             {/* Landmarks Section */}
@@ -445,9 +372,9 @@ export function PitDetailModalDetails({
       {/* Upload Media Section */}
       <div className="space-y-4">
         <h3 className="font-bold text-lg text-gray-800">Upload Media</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+        <div className="grid grid-cols-2 gap-2">
+          <div className="min-w-0">
+            <label className="block text-xs font-medium text-gray-600 mb-1">
               Upload Images
             </label>
             <input
@@ -455,11 +382,11 @@ export function PitDetailModalDetails({
               accept="image/*"
               multiple
               onChange={handleImageUpload}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent"
+              className="w-full text-xs border border-[#e6e8ee] rounded-[6px] file:mr-2 file:border-0 file:bg-[#f6f7f9] file:px-2 file:py-1.5 file:text-xs file:text-gray-700"
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
+          <div className="min-w-0">
+            <label className="block text-xs font-medium text-gray-600 mb-1">
               Upload Videos
             </label>
             <input
@@ -467,7 +394,7 @@ export function PitDetailModalDetails({
               accept="video/*"
               multiple
               onChange={handleVideoUpload}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent"
+              className="w-full text-xs border border-[#e6e8ee] rounded-[6px] file:mr-2 file:border-0 file:bg-[#f6f7f9] file:px-2 file:py-1.5 file:text-xs file:text-gray-700"
             />
           </div>
         </div>
@@ -536,7 +463,7 @@ export function PitDetailModalDetails({
                 </svg>
                 Videos ({pit.videos.length})
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 gap-3">
                 {pit.videos.map((video: any, idx: number) => (
                   <div key={idx} className="relative rounded-xl overflow-hidden border border-gray-200">
                     <video

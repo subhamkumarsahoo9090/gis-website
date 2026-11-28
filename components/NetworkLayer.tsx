@@ -1,4 +1,7 @@
+"use client";
+
 import React, { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/context/contextProvider";
 
@@ -27,9 +30,10 @@ const TitleCheckBox: React.FC<TitleCheckBoxProps> = ({
       <div
         onClick={(e) => {
           e.preventDefault();
+          e.stopPropagation();
           onChange(!checked);
         }}
-        className={`relative flex items-center justify-center w-5 h-5 rounded-md border-2 transition-all duration-200 ${
+        className={`relative flex items-center justify-center w-5 h-5 rounded-[6px] border-2 transition-all duration-200 ${
           checked
             ? "bg-blue-600 border-blue-600"
             : "border-gray-300 bg-white group-hover:border-blue-400"
@@ -72,6 +76,14 @@ const initialBody: BodyType = {
 /* ---------- Main Component ---------- */
 const NetworkLayer = () => {
   const { layers, toggleLayer } = useAuth();
+  const pathname = usePathname();
+  const router = useRouter();
+
+  const openMap = () => {
+    if (pathname !== "/") {
+      router.push("/");
+    }
+  };
 
   const [expanded, setExpanded] = useState<Record<SectionKey, boolean>>({
     structure1: true,
@@ -93,9 +105,9 @@ const NetworkLayer = () => {
   };
 
   return (
-    <div className="flex min-h-auto bg-white">
-      <div className="h-full flex flex-col bg-white rounded-3xl overflow-hidden w-full">
-        <div className="flex-1 overflow-y-auto custom-scrollbar space-y-4">
+    <div className="w-full">
+      <div className="w-full">
+        <div className="space-y-2">
           {(Object.entries(body) as [SectionKey, LayerItem[]][]).map(
             ([key, items]) => {
               const isExpanded = expanded[key];
@@ -106,7 +118,7 @@ const NetworkLayer = () => {
                 <div key={key}>
                   {/* Section Header */}
                   <div
-                    className="flex items-center justify-between p-3 cursor-pointer bg-gray-50/50 hover:bg-gray-100/50 rounded-lg"
+                    className="flex items-center justify-between px-2 py-2 cursor-pointer bg-[#f6f7f9] hover:bg-[#eef0f4] rounded-[6px]"
                     onClick={() => toggleSection(key)}
                   >
                     <div
@@ -124,6 +136,7 @@ const NetworkLayer = () => {
                           items.forEach((item) =>
                             toggleLayer(item.title, checked)
                           );
+                          openMap();
                         }}
                       />
 
@@ -133,7 +146,7 @@ const NetworkLayer = () => {
                     </div>
 
                     <div className="flex items-center text-gray-400">
-                      <span className="text-[10px] mr-2 font-medium bg-white px-2 py-0.5 rounded-md border">
+                      <span className="text-[10px] mr-2 font-medium bg-white px-2 py-0.5 rounded-[6px] border border-[#e6e8ee]">
                         {items.filter((i) => i.checked).length}/{items.length}
                       </span>
                       {isExpanded ? (
@@ -150,7 +163,7 @@ const NetworkLayer = () => {
                       {items.map((item, idx) => (
                         <div
                           key={idx}
-                          className={`p-2 rounded-lg transition-colors ${
+                          className={`px-2 py-1.5 rounded-[6px] transition-colors ${
                             item.checked
                               ? "bg-blue-50/30"
                               : "hover:bg-gray-50"
@@ -169,9 +182,10 @@ const NetworkLayer = () => {
                               </span>
                             }
                             checked={item.checked}
-                            onChange={(checked) =>
-                              toggleLayer(item.title, checked)
-                            }
+                            onChange={(checked) => {
+                              toggleLayer(item.title, checked);
+                              openMap();
+                            }}
                             className="flex-1"
                           />
                         </div>
