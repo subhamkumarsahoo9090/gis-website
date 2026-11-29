@@ -88,6 +88,10 @@ const END_RING = "#dc2626";
 const OFC_LINE_COLOR = "#0d47a1";
 const TRENCH_LINE_COLOR = "#fbc02d";
 
+function asList(value: unknown): any[] {
+  return Array.isArray(value) ? value : [];
+}
+
 function readNum(value: any): number {
   if (value == null || value === "") return NaN;
   if (typeof value === "object") {
@@ -297,7 +301,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
 
   const pitGroups = useMemo(() => {
     const groups = new Map<string, any[]>();
-    for (const pit of pitData) {
+    for (const pit of asList(pitData)) {
       if (!Number.isFinite(pit.latitude) || !Number.isFinite(pit.longitude)) continue;
       const key = `${pit.latitude.toFixed(6)},${pit.longitude.toFixed(6)}`;
       const group = groups.get(key);
@@ -638,7 +642,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
             </Popup>
           </Marker>
         ))}
-        {layers.Rack && rackData
+        {layers.Rack && asList(rackData)
           .filter((rack) => Number.isFinite(rack.latitude) && Number.isFinite(rack.longitude))
           .map((rack) => (
             <Marker key={rack._id} position={[rack.latitude, rack.longitude]} icon={markerIcons.rack} {...remember("rack", rack._id)}>
@@ -652,24 +656,24 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         {layers.Span && <SpanLines kind="span" spans={spanData} popup={(item) => assetPopup("span", item)} />}
         {layers.FDP && <PointMarkers kind="fdpa" items={fdpaData} icon={markerIcons.fdpa} popup={(item) => assetPopup("fdpa", item)} />}
         {layers["Route Indicator"] && (
-          <PointMarkers kind="route-indicator" items={networkAssets.filter((asset) => asset.assetType === "Route Indicator")} icon={markerIcons.routeIndicator} popup={(item) => assetPopup("asset", item)} />
+          <PointMarkers kind="route-indicator" items={asList(networkAssets).filter((asset) => asset.assetType === "Route Indicator")} icon={markerIcons.routeIndicator} popup={(item) => assetPopup("asset", item)} />
         )}
         {layers.Splitter && (
-          <PointMarkers kind="splitter" items={networkAssets.filter((asset) => asset.assetType === "Splitter")} icon={markerIcons.splitter} popup={(item) => assetPopup("asset", item)} />
+          <PointMarkers kind="splitter" items={asList(networkAssets).filter((asset) => asset.assetType === "Splitter")} icon={markerIcons.splitter} popup={(item) => assetPopup("asset", item)} />
         )}
         {layers.FDP && (
-          <PointMarkers kind="fdp" items={networkAssets.filter((asset) => asset.assetType === "FDP")} icon={markerIcons.fdp} popup={(item) => assetPopup("asset", item)} />
+          <PointMarkers kind="fdp" items={asList(networkAssets).filter((asset) => asset.assetType === "FDP")} icon={markerIcons.fdp} popup={(item) => assetPopup("asset", item)} />
         )}
         {layers.CPE && (
-          <PointMarkers kind="cpe" items={networkAssets.filter((asset) => asset.assetType === "CPE")} icon={markerIcons.cpe} popup={(item) => assetPopup("asset", item)} />
+          <PointMarkers kind="cpe" items={asList(networkAssets).filter((asset) => asset.assetType === "CPE")} icon={markerIcons.cpe} popup={(item) => assetPopup("asset", item)} />
         )}
         {layers.FPOI && (
-          <PointMarkers kind="fpoi" items={networkAssets.filter((asset) => asset.assetType === "FPOI")} icon={markerIcons.fpoi} popup={(item) => assetPopup("asset", item)} />
+          <PointMarkers kind="fpoi" items={asList(networkAssets).filter((asset) => asset.assetType === "FPOI")} icon={markerIcons.fpoi} popup={(item) => assetPopup("asset", item)} />
         )}
         {layers["Depth Point"] && (
           <PointMarkers kind="depth-point" items={pitCoordinate} icon={markerIcons.depthPoint} popup={(item) => assetPopup("depthPoint", item)} />
         )}
-        {landbaseData.map((item) => {
+        {asList(landbaseData).map((item) => {
           const layerId = landbaseLayerId(item.layerName);
           if (!layerId || !landbaseVisible[layerId] || !Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) {
             return null;
@@ -687,8 +691,8 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         })}
 
         {/* Manhole Markers with Summary Popups */}
-        {layers.Manhole && manholeData.map((manhole) => (
-          <Marker
+        {layers.Manhole && asList(manholeData).map((manhole) => (
+          Number.isFinite(manhole?.pit?.latitude) && Number.isFinite(manhole?.pit?.longitude) && <Marker
             key={manhole._id}
             position={[manhole.pit.latitude, manhole.pit.longitude]}
             icon={markerIcons.manhole}
@@ -701,20 +705,17 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         ))}
 
         {/* OFC Polylines and Markers */}
-        {layers.OFC && ofcData.map((ofc) => {
+        {layers.OFC && asList(ofcData).map((ofc) => {
           // Only render OFC if both start and end points exist
-          if (!ofc.startManholePit || !ofc.endManholePit) {
-            return null;
-          }
+          const start = asLatLng(ofc.startManholePit);
+          const end = asLatLng(ofc.endManholePit);
+          if (!start || !end) return null;
 
           return (
             <div key={ofc._id}>
               {/* Polyline connecting start and end points */}
               <Polyline
-                positions={[
-                  [ofc.startManholePit.latitude, ofc.startManholePit.longitude],
-                  [ofc.endManholePit.latitude, ofc.endManholePit.longitude]
-                ]}
+                positions={[start, end]}
                 pathOptions={{
                   color: OFC_LINE_COLOR,
                   weight: 3,
@@ -725,7 +726,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
 
               {/* Start Point Marker */}
               <Marker
-                position={[ofc.startManholePit.latitude, ofc.startManholePit.longitude]}
+                position={start}
                 icon={markerIcons.ofcStart}
                 {...remember("ofc-start", ofc._id)}
               >
@@ -742,7 +743,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
 
               {/* End Point Marker */}
               <Marker
-                position={[ofc.endManholePit.latitude, ofc.endManholePit.longitude]}
+                position={end}
                 icon={markerIcons.ofcEnd}
                 {...remember("ofc-end", ofc._id)}
               >
@@ -761,7 +762,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         })}
 
         {/* Trench Polylines and Markers */}
-        {layers.Trench && trenchData.map((trench) => {
+        {layers.Trench && asList(trenchData).map((trench) => {
           const fromSelection = selectedTrenchId === trench._id && trenchPitCoordinates.length > 0;
           const savedPoints = fromSelection ? trenchPitCoordinates : pointsForTrench(trench._id, pitCoordinate);
           const positions = trenchPositions(trench, savedPoints, true);
@@ -840,8 +841,8 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         )}
 
         {/* Coupler Markers with Summary Popups */}
-        {layers.Coupler && couplerData.map((coupler) => (
-          <Marker
+        {layers.Coupler && asList(couplerData).map((coupler) => (
+          Number.isFinite(coupler?.pit?.latitude) && Number.isFinite(coupler?.pit?.longitude) && <Marker
             key={coupler._id}
             position={[coupler.pit.latitude, coupler.pit.longitude]}
             icon={markerIcons.coupler}
@@ -854,7 +855,8 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         ))}
 
         {/* Blowing Manhole Markers with Summary Popups */}
-        {layers.blowingManholes && blowingManholes.map((blowingManhole) => (
+        {layers.blowingManholes && asList(blowingManholes).map((blowingManhole) => (
+          Number.isFinite(blowingManhole?.latitude) && Number.isFinite(blowingManhole?.longitude) && (
           <Marker
             key={blowingManhole._id}
             position={[blowingManhole.latitude, blowingManhole.longitude]}
@@ -865,6 +867,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
               <BlowingSummaryPopup blowingManhole={blowingManhole} onMoreClick={handleBlowingManholeMoreClick} />
             </Popup>
           </Marker>
+          )
         ))}
         {/* {layers.Trench && pitCoordinate.map((pitCoordinates) => (
           <PitCoordinateMarker key={pitCoordinates._id} pitCoordinate={pitCoordinates}>

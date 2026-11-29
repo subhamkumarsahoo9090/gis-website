@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import {
   Search,
@@ -14,6 +14,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { authService } from "@/services/auth.service";
+import { regionService } from "@/services/region.service";
 import { showErrorToast } from "@/utils/toast";
 
 // --- Types & Interfaces ---
@@ -29,8 +30,23 @@ interface UserType {
   __v: number;
 }
 
+interface BlockRow {
+  _id: string;
+  code?: string;
+  name?: string;
+}
+
+function blockName(block: BlockRow | undefined, stored: string) {
+  const name = String(block?.name || "").trim();
+  if (name) return name;
+  const code = String(block?.code || "").trim();
+  if (code) return code;
+  return stored.length > 12 ? `${stored.slice(0, 6)}…${stored.slice(-4)}` : stored;
+}
+
 function UserManagementDashboard() {
   const [users, setUsers] = useState<UserType[]>([]);
+  const [blocks, setBlocks] = useState<BlockRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("all");
@@ -41,7 +57,25 @@ function UserManagementDashboard() {
 
   useEffect(() => {
     fetchUsers();
+    regionService
+      .getAllBlocks()
+      .then((response) => {
+        const payload = response.data?.data ?? response.data;
+        setBlocks(Array.isArray(payload) ? payload : []);
+      })
+      .catch(() => showErrorToast("Failed to load block names"));
   }, []);
+
+  const blocksByKey = useMemo(() => {
+    const map = new Map<string, BlockRow>();
+    blocks.forEach((block) => {
+      if (block?._id) map.set(String(block._id), block);
+      if (block?.code) map.set(String(block.code), block);
+    });
+    return map;
+  }, [blocks]);
+
+  const labelForBlock = (stored: string) => blockName(blocksByKey.get(stored), stored);
 
   const fetchUsers = async () => {
     try {
@@ -61,7 +95,13 @@ function UserManagementDashboard() {
     const matchesSearch =
       user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
       user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      user.blockCodes.join(" ").toLowerCase().includes(searchTerm.toLowerCase());
+      user.blockCodes.some((code) => {
+        const label = labelForBlock(code);
+        return (
+          code.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          label.toLowerCase().includes(searchTerm.toLowerCase())
+        );
+      });
 
     const matchesRole = roleFilter === "all" || user.role === roleFilter;
 
@@ -118,9 +158,6 @@ function UserManagementDashboard() {
     );
   };
 
-  const shortCode = (code: string) =>
-    code.length > 12 ? `${code.slice(0, 6)}…${code.slice(-4)}` : code;
-
   return (
     <div className="px-4 py-4">
       <div className="flex items-center justify-between gap-3 mb-3">
@@ -166,7 +203,7 @@ function UserManagementDashboard() {
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
             <input
               type="text"
-              placeholder="Search name, email, or block code"
+              placeholder="Search name, email, or block"
               className="w-full h-9 pl-8 pr-3 text-sm border border-[#e6e8ee] rounded-[6px] focus:ring-2 focus:ring-[#6B5FCF]/30 focus:border-[#6B5FCF] outline-none"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
@@ -196,7 +233,7 @@ function UserManagementDashboard() {
                 </th>
                 {[
                   { key: "name" as keyof UserType, label: "User" },
-                  { key: "blockCodes" as keyof UserType, label: "Block codes" },
+                  { key: "blockCodes" as keyof UserType, label: "Blocks" },
                   { key: "role" as keyof UserType, label: "Role" },
                 ].map((column) => (
                   <th
@@ -244,16 +281,19 @@ function UserManagementDashboard() {
                   </td>
                   <td className="py-2.5 px-3">
                     {user.blockCodes.length > 0 ? (
-                      <div className="flex flex-wrap gap-1 max-w-[280px]">
-                        {user.blockCodes.map((code, idx) => (
-                          <span
-                            key={idx}
-                            title={code}
-                            className="inline-block px-1.5 py-0.5 bg-emerald-50 text-emerald-700 rounded-[6px] text-[11px] font-medium border border-emerald-100"
-                          >
-                            {shortCode(code)}
-                          </span>
-                        ))}
+                      <div className="flex flex-wrap gap-1 max-w-[360px]">
+                        {user.blockCodes.map((code, idx) => {
+                          const label = labelForBlock(code);
+                          return (
+                            <span
+                              key={idx}
+                              title={code}
+                              className="inline-block px-1.5 py-0.5 bg-emerald-50 text-emerald-700 rounded-[6px] text-[11px] font-medium border border-emerald-100"
+                            >
+                              {label}
+                            </span>
+                          );
+                        })}
                       </div>
                     ) : (
                       <span className="text-xs text-gray-400">None</span>

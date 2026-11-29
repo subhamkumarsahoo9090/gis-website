@@ -354,7 +354,7 @@ const BlockCodesMultiSelect: React.FC<BlockCodesMultiSelectProps> = ({
                       >
                         {isSelected && <Check className="w-3 h-3 text-white" />}
                       </span>
-                      <span className="truncate">{option.code}</span>
+                      <span className="truncate">{option.name?.trim() || option.code}</span>
                     </button>
                   );
                 })

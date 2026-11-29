@@ -6,6 +6,7 @@ import { useExternalData, type ExternalFile } from "@/lib/externalData";
 import type { KmlFeature } from "@/lib/kml";
 
 function ringColor(hex: string) {
+  if (!/^#[0-9a-fA-F]{6}$/.test(hex || "")) return "#ffffff";
   const red = parseInt(hex.slice(1, 3), 16);
   const green = parseInt(hex.slice(3, 5), 16);
   const blue = parseInt(hex.slice(5, 7), 16);
@@ -66,7 +67,18 @@ function FeaturePopup({ feature }: { feature: KmlFeature }) {
   );
 }
 
+function drawnPositions(feature: KmlFeature): [number, number][] {
+  return (feature.positions || []).filter(
+    (pair): pair is [number, number] =>
+      Array.isArray(pair) && Number.isFinite(pair[0]) && Number.isFinite(pair[1])
+  );
+}
+
 function Shape({ feature }: { feature: KmlFeature }) {
+  const positions = drawnPositions(feature);
+  if (feature.kind === "point" ? positions.length < 1 : positions.length < (feature.kind === "polygon" ? 3 : 2)) {
+    return null;
+  }
   const popup = (
     <Popup maxWidth={280}>
       <FeaturePopup feature={feature} />
@@ -75,7 +87,7 @@ function Shape({ feature }: { feature: KmlFeature }) {
   if (feature.kind === "point") {
     return (
       <CircleMarker
-        center={feature.positions[0]}
+        center={positions[0]}
         radius={feature.radius || 6}
         pathOptions={{
           color: ringColor(feature.color),
@@ -92,7 +104,7 @@ function Shape({ feature }: { feature: KmlFeature }) {
   if (feature.kind === "polygon") {
     return (
       <Polygon
-        positions={feature.holes.length ? [feature.positions, ...feature.holes] : feature.positions}
+        positions={feature.holes.length ? [positions, ...feature.holes] : positions}
         pathOptions={{
           color: feature.color,
           weight: feature.weight,
@@ -107,7 +119,7 @@ function Shape({ feature }: { feature: KmlFeature }) {
   }
   return (
     <Polyline
-      positions={feature.positions}
+      positions={positions}
       pathOptions={{
         color: feature.color,
         weight: feature.weight,

@@ -55,7 +55,7 @@ const MapView = dynamic(() => import("@/components/MapView"), {
 
 function HomeContent() {
   const [pitData, setPitData] = useState<Pit[]>([]);
-  const [manholeData, setManholeData] = useState<any>({ success: false, count: 0, data: [] });
+  const [manholeData, setManholeData] = useState<any[]>([]);
   const [ofcData, setOfcData] = useState<OFC[]>([]);
   const [trenchData, setTrenchData] = useState<Trench[]>([]);
   const [couplerData, setCouplerData] = useState<any[]>([]);
