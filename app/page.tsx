@@ -22,6 +22,25 @@ import { geoLayerService } from "@/services/geoLayer.service";
 
 
 
+function readNum(value: any): number {
+  if (value == null || value === "") return NaN;
+  if (typeof value === "object") {
+    return value.$numberDecimal != null ? parseFloat(value.$numberDecimal) : NaN;
+  }
+  return typeof value === "number" ? value : parseFloat(value);
+}
+
+function readPoint(point: any) {
+  if (!point || typeof point !== "object") return null;
+  const latitude = readNum(point.latitude);
+  const longitude = readNum(point.longitude);
+  return {
+    ...point,
+    ...(Number.isFinite(latitude) ? { latitude } : {}),
+    ...(Number.isFinite(longitude) ? { longitude } : {}),
+  };
+}
+
 const MapView = dynamic(() => import("@/components/MapView"), {
   ssr: false,
   loading: () => (
@@ -138,9 +157,9 @@ function HomeContent() {
         const res=response.data.data.map((item: any) => {
           return {
             ...item,
-            startPit: {...item.startPit,latitude: parseFloat(item.startPit.latitude.$numberDecimal), longitude: parseFloat(item.startPit.longitude.$numberDecimal)},
-            endPit: {...item.endPit,latitude: parseFloat(item.endPit.latitude.$numberDecimal), longitude: parseFloat(item.endPit.longitude.$numberDecimal)},
-              coordinates: item.coordinates.map((coord: any) => ({latitude: parseFloat(coord.latitude.$numberDecimal), longitude: parseFloat(coord.longitude.$numberDecimal)}))
+            startPit: readPoint(item.startPit),
+            endPit: readPoint(item.endPit),
+            coordinates: Array.isArray(item.coordinates) ? item.coordinates.map((coord: any) => readPoint(coord)).filter(Boolean) : [],
           }
         })
         setTrenchData(res);
@@ -185,18 +204,10 @@ function HomeContent() {
         let res=response.data.data.map((item: any) => {
           return {
             ...item,
-            latitude: parseFloat(item.latitude.$numberDecimal),
-            longitude: parseFloat(item.longitude.$numberDecimal),
-            prevCoordinate: item.prevCoordinate ? {
-              ...item.prevCoordinate,
-              latitude: parseFloat(item.prevCoordinate.latitude.$numberDecimal), 
-              longitude: parseFloat(item.prevCoordinate.longitude.$numberDecimal)
-            } : null,
-            nextCoordinate: item.nextCoordinate ? {
-              ...item.nextCoordinate,
-              latitude: parseFloat(item.nextCoordinate.latitude.$numberDecimal), 
-              longitude: parseFloat(item.nextCoordinate.longitude.$numberDecimal)
-            } : null,
+            latitude: readNum(item.latitude),
+            longitude: readNum(item.longitude),
+            prevCoordinate: readPoint(item.prevCoordinate),
+            nextCoordinate: readPoint(item.nextCoordinate),
           }
         })
 
@@ -262,7 +273,10 @@ function HomeContent() {
   };
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden">
+    <div
+      className="flex flex-col h-screen overflow-hidden"
+      style={{ ["--sidebar-w" as string]: isSidebarOpen ? "20rem" : "0px" }}
+    >
       <Header />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar isOpen={isSidebarOpen} />

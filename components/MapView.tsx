@@ -1,6 +1,6 @@
 "use client";
 
-import { MapContainer, TileLayer, Marker, Popup, useMapEvents, Circle, useMap, Polyline, LayersControl } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, Popup, useMapEvents, useMap, Polyline, LayersControl } from "react-leaflet";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
@@ -88,6 +88,86 @@ const END_RING = "#dc2626";
 const OFC_LINE_COLOR = "#0d47a1";
 const TRENCH_LINE_COLOR = "#fbc02d";
 
+function readNum(value: any): number {
+  if (value == null || value === "") return NaN;
+  if (typeof value === "object") {
+    return value.$numberDecimal != null ? parseFloat(value.$numberDecimal) : NaN;
+  }
+  return typeof value === "number" ? value : parseFloat(value);
+}
+
+function asLatLng(value: any): [number, number] | null {
+  const lat = readNum(value?.latitude);
+  const lng = readNum(value?.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  return [lat, lng];
+}
+
+function samePoint(a: [number, number], b: [number, number]) {
+  return Math.abs(a[0] - b[0]) < 1e-7 && Math.abs(a[1] - b[1]) < 1e-7;
+}
+
+function refId(value: any): string {
+  if (!value) return "";
+  if (typeof value === "string") return value;
+  return value._id || "";
+}
+
+function pointsForTrench(trenchId: string, pitCoordinates: any[]) {
+  const seen = new Set<string>();
+  return pitCoordinates.filter((item) => {
+    const picked = refId(item?.trenchPicked) || refId(item?.trench);
+    if (!item?._id || picked !== trenchId || seen.has(item._id)) return false;
+    seen.add(item._id);
+    return true;
+  });
+}
+
+/** Start, then each saved previous point, in the order already stored in the database. */
+function trenchPositions(trench: any, pitCoordinates: any[], useAllPoints = false) {
+  const positions: [number, number][] = [];
+  const push = (point: [number, number] | null) => {
+    if (!point) return;
+    const last = positions[positions.length - 1];
+    if (!last || !samePoint(last, point)) positions.push(point);
+  };
+
+  const mine = useAllPoints ? pitCoordinates.filter((item) => item?._id) : pointsForTrench(trench?._id, pitCoordinates);
+  const byId = new Map(mine.map((item) => [item._id, item]));
+  const byTime = (a: any, b: any) => new Date(a?.createdAt || 0).getTime() - new Date(b?.createdAt || 0).getTime();
+  const heads = mine
+    .filter((item) => !byId.has(refId(item.prevCoordinate)))
+    .sort(byTime);
+  const ordered: any[] = [];
+  const seen = new Set<string>();
+  const visit = (point: any) => {
+    let current = point;
+    while (current?._id && !seen.has(current._id)) {
+      seen.add(current._id);
+      ordered.push(current);
+      current =
+        byId.get(refId(current.nextCoordinate)) ||
+        mine.find((item) => refId(item.prevCoordinate) === current._id && !seen.has(item._id));
+    }
+  };
+  (heads.length ? heads : [...mine].sort(byTime)).forEach(visit);
+  mine.forEach((item) => {
+    if (!seen.has(item._id)) visit(item);
+  });
+
+  push(asLatLng(trench?.startPit));
+  if (ordered.length > 0) {
+    const firstPrev = asLatLng(ordered[0].prevCoordinate);
+    const start = asLatLng(trench?.startPit);
+    if (firstPrev && (!start || !samePoint(firstPrev, start))) push(firstPrev);
+    ordered.forEach((point) => push(asLatLng(point)));
+  } else if (Array.isArray(trench?.coordinates)) {
+    trench.coordinates.forEach((coord: any) => push(asLatLng(coord)));
+  }
+  push(asLatLng(trench?.endPit));
+  return positions;
+}
+
 // Fix for default marker icons in React-Leaflet
 if (typeof window !== "undefined") {
   const DefaultIcon = L.icon({
@@ -99,14 +179,6 @@ if (typeof window !== "undefined") {
   });
   L.Marker.prototype.options.icon = DefaultIcon;
 }
-
-// Custom icon for current location
-const CurrentLocationIcon = typeof window !== "undefined" ? L.divIcon({
-  html: `<div style="width: 20px; height: 20px; background: #6B5FCF; border: 3px solid white; border-radius: 50%; box-shadow: 0 0 10px rgba(107, 95, 207, 0.5);"></div>`,
-  className: "current-location-marker",
-  iconSize: [20, 20],
-  iconAnchor: [10, 10],
-}) : null;
 
 interface MapEventsProps {
   onCoordinateChange: (lat: number, lng: number, zoom: number) => void;
@@ -190,52 +262,8 @@ function MapEvents({ onCoordinateChange }: MapEventsProps) {
 
 MapEvents.displayName = 'MapEvents';
 
-interface CenterMapProps {
-  center: [number, number] | null;
-  zoom: number;
-}
-
-function CenterMap({ center, zoom }: CenterMapProps) {
-  const map = useMap();
-
-  useEffect(() => {
-    if (center) {
-      map.setView(center, 16);
-    }
-  }, [center, zoom, map]);
-
-  return null;
-}
-
 const DEFAULT_CENTER: [number, number] = [28.5899, 77.3121];
 const DEFAULT_ZOOM = 12;
-
-interface LocationButtonProps {
-  onClick: () => void;
-  isLoading: boolean;
-}
-
-function LocationButton({ onClick, isLoading }: LocationButtonProps) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={isLoading}
-      className="map-locate-btn absolute bottom-32 right-4 z-[1000] bg-white p-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 border-2 border-purple-200 hover:border-purple-400 disabled:opacity-50"
-      title="Find my location"
-    >
-      {isLoading ? (
-        <svg className="w-6 h-6 text-purple-600 animate-spin" fill="none" viewBox="0 0 24 24">
-          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-        </svg>
-      ) : (
-        <svg className="w-6 h-6 text-purple-600" fill="currentColor" viewBox="0 0 24 24">
-          <path d="M12 8c-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4-1.79-4-4-4zm8.94 3A8.994 8.994 0 0013 3.06V1h-2v2.06A8.994 8.994 0 003.06 11H1v2h2.06A8.994 8.994 0 0011 20.94V23h2v-2.06A8.994 8.994 0 0020.94 13H23v-2h-2.06zM12 19c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z" />
-        </svg>
-      )}
-    </button>
-  );
-}
 
 interface MapViewProps {
   pitData: any[];
@@ -283,19 +311,11 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
     lng: DEFAULT_CENTER[1],
     zoom: DEFAULT_ZOOM,
   });
-  const [currentLocation, setCurrentLocation] = useState<[number, number] | null>(null);
-  const [isLoadingLocation, setIsLoadingLocation] = useState(false);
-  const [locationError, setLocationError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
   const mapStart = useRef<{ center: [number, number]; zoom: number }>({
     center: DEFAULT_CENTER,
     zoom: DEFAULT_ZOOM,
   });
-  const [centerTo, setCenterTo] = useState<[number, number] | null>(null);
-  const [isZooming, setIsZooming] = useState(false);
-  const [zoomLevel, setZoomLevel] = useState(DEFAULT_ZOOM);
-  const [locationPermission, setLocationPermission] = useState<string>("prompt");
-  const [showPermissionPrompt, setShowPermissionPrompt] = useState(false);
   const [selectedPit, setSelectedPit] = useState<any>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
   const [selectedManhole, setSelectedManhole] = useState<any>(null);
@@ -349,39 +369,12 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
       Number.isFinite(saved.zoom)
     ) {
       mapStart.current = { center: [saved.lat, saved.lng], zoom: saved.zoom };
-      setZoomLevel(saved.zoom);
       setCoordinates({ lat: saved.lat, lng: saved.lng, zoom: saved.zoom });
       if (saved.layer === "satellite" || saved.layer === "terrain" || saved.layer === "default") {
         setActiveLayer(saved.layer);
       }
     }
     setMounted(true);
-
-    // Check if we've already shown the permission prompt in this session
-    const hasShownPrompt = sessionStorage.getItem('locationPromptShown');
-
-    if ('permissions' in navigator) {
-      navigator.permissions.query({ name: 'geolocation' }).then((result) => {
-        setLocationPermission(result.state);
-
-        if (result.state === 'granted') {
-          requestLocationSilently();
-        } else if (result.state === 'prompt' && !hasShownPrompt) {
-          setShowPermissionPrompt(true);
-          sessionStorage.setItem('locationPromptShown', 'true');
-        }
-
-        result.addEventListener('change', () => {
-          setLocationPermission(result.state);
-          if (result.state === 'granted') {
-            requestLocationSilently();
-          }
-        });
-      });
-    } else if (!hasShownPrompt) {
-      setShowPermissionPrompt(true);
-      sessionStorage.setItem('locationPromptShown', 'true');
-    }
   }, []);
 
   useEffect(() => {
@@ -391,20 +384,14 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
           if (response.data.success) {
             console.log(response.data.data, "response.data.data");
             setTrenchPitCoordinates(response.data.data.map((item: any) => {
+              const prev = item.prevCoordinate && typeof item.prevCoordinate === "object" ? item.prevCoordinate : null;
+              const next = item.nextCoordinate && typeof item.nextCoordinate === "object" ? item.nextCoordinate : null;
               return {
                 ...item,
-                latitude: parseFloat(item.latitude.$numberDecimal),
-                longitude: parseFloat(item.longitude.$numberDecimal),
-                prevCoordinate: item.prevCoordinate && item.prevCoordinate.latitude && item.prevCoordinate.latitude.$numberDecimal ? {
-                  ...item.prevCoordinate,
-                  latitude: parseFloat(item.prevCoordinate.latitude.$numberDecimal),
-                  longitude: parseFloat(item.prevCoordinate.longitude.$numberDecimal)
-                } : null,
-                nextCoordinate: item.nextCoordinate && item.nextCoordinate.latitude && item.nextCoordinate.latitude.$numberDecimal ? {
-                  ...item.nextCoordinate,
-                  latitude: parseFloat(item.nextCoordinate.latitude.$numberDecimal),
-                  longitude: parseFloat(item.nextCoordinate.longitude.$numberDecimal)
-                } : null,
+                latitude: readNum(item.latitude),
+                longitude: readNum(item.longitude),
+                prevCoordinate: prev ? { ...prev, latitude: readNum(prev.latitude), longitude: readNum(prev.longitude) } : null,
+                nextCoordinate: next ? { ...next, latitude: readNum(next.latitude), longitude: readNum(next.longitude) } : null,
               }
             }));
           }
@@ -456,95 +443,6 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
   const handleSavePit = (updatedPit: any) => {
     alert(`Updated successfully!`);
     setShowDetailModal(false);
-  };
-
-  const requestLocationSilently = () => {
-    if (navigator.geolocation) {
-      setIsLoadingLocation(true);
-
-      navigator.geolocation.getCurrentPosition(
-        (position) => {
-          const { latitude, longitude } = position.coords;
-          setCurrentLocation([latitude, longitude]);
-          setCenterTo([latitude, longitude]);
-          setIsLoadingLocation(false);
-          setShowPermissionPrompt(false);
-
-          setTimeout(() => {
-            setIsZooming(true);
-            animateZoom(latitude, longitude);
-          }, 500);
-        },
-        (error) => {
-          console.log("Geolocation error:", error.code, error.message);
-          setIsLoadingLocation(false);
-        },
-        {
-          enableHighAccuracy: true,
-          timeout: 10000,
-          maximumAge: 300000
-        }
-      );
-    }
-  };
-
-  const handleAllowLocation = () => {
-    setShowPermissionPrompt(false);
-    requestLocationSilently();
-  };
-
-  const animateZoom = (lat: number, lng: number) => {
-    const targetZoom = 16;
-    const steps = 20;
-    const zoomIncrement = (targetZoom - DEFAULT_ZOOM) / steps;
-    let currentStep = 0;
-
-    const interval = setInterval(() => {
-      currentStep++;
-      const newZoom = DEFAULT_ZOOM + (zoomIncrement * currentStep);
-      setZoomLevel(newZoom);
-      setCoordinates({ lat, lng, zoom: newZoom });
-      setCenterTo([lat, lng]);
-
-      if (currentStep >= steps) {
-        clearInterval(interval);
-        setIsZooming(false);
-        setZoomLevel(targetZoom);
-        setCoordinates({ lat, lng, zoom: targetZoom });
-      }
-    }, 50);
-  };
-
-  const requestUserLocation = () => {
-    if (!navigator.geolocation) {
-      return;
-    }
-
-    setIsLoadingLocation(true);
-    setLocationError(null);
-
-    navigator.geolocation.getCurrentPosition(
-      (position) => {
-        const { latitude, longitude } = position.coords;
-        setCurrentLocation([latitude, longitude]);
-        setIsLoadingLocation(false);
-
-        setIsZooming(true);
-        animateZoom(latitude, longitude);
-      },
-      (error) => {
-        setIsLoadingLocation(false);
-        if (error.code === 1) {
-          setLocationError("Location access denied");
-          setTimeout(() => setLocationError(null), 3000);
-        }
-      },
-      {
-        enableHighAccuracy: true,
-        timeout: 10000,
-        maximumAge: 0
-      }
-    );
   };
 
   const handleCoordinateChange = (lat: number, lng: number, zoom: number) => {
@@ -647,56 +545,6 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         <AssetDetailDrawer view={describeAsset(selectedAsset.kind, selectedAsset.item)} onClose={() => setSelectedAsset(null)} />
       )}
 
-      {/* Location Permission Prompt */}
-      {showPermissionPrompt && (
-        <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-[1002] bg-white rounded-2xl shadow-2xl p-8 max-w-md">
-          <div className="text-center space-y-4">
-            <div className="flex justify-center">
-              <div className="bg-purple-100 p-4 rounded-full">
-                <svg className="w-12 h-12 text-purple-600" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
-                </svg>
-              </div>
-            </div>
-            <h3 className="text-2xl font-bold text-gray-900">Enable Location Access</h3>
-            <p className="text-gray-600">
-              Survey Map needs your location to show where you are on the map and provide personalized results.
-            </p>
-            <div className="flex gap-3 pt-4">
-              <button
-                onClick={() => setShowPermissionPrompt(false)}
-                className="flex-1 px-6 py-3 border-2 border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-all"
-              >
-                Not Now
-              </button>
-              <button
-                onClick={handleAllowLocation}
-                className="flex-1 px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-indigo-700 transition-all shadow-lg"
-              >
-                Allow Location
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Location loading indicator */}
-      {isLoadingLocation && !currentLocation && (
-        <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-[1001] bg-purple-600 text-white px-6 py-3 rounded-lg shadow-lg flex items-center gap-3">
-          <svg className="w-5 h-5 animate-spin" fill="none" viewBox="0 0 24 24">
-            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-          </svg>
-          <span>Getting your location...</span>
-        </div>
-      )}
-
-      {locationError && (
-        <div className="absolute top-4 left-1/2 transform -translate-x-1/2 z-[1001] bg-red-500 text-white px-4 py-2 rounded-lg shadow-lg">
-          {locationError}
-        </div>
-      )}
-
       {mapFocus && (
         <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1001] flex items-center gap-2 pl-3 pr-1 py-1 bg-white border border-[#e6e8ee] rounded-[6px] shadow-md">
           <span className="w-2 h-2 rounded-full bg-[#6B5FCF]" />
@@ -760,35 +608,8 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         </LayersControl>
         <MapEvents onCoordinateChange={handleCoordinateChange} />
         <PopupMemory />
-        <CenterMap center={centerTo} zoom={zoomLevel} />
         <AreaFocusLayer />
         <ExternalDataLayer />
-
-        {currentLocation && CurrentLocationIcon && (
-          <>
-            <Circle
-              center={currentLocation}
-              radius={100}
-              pathOptions={{
-                fillColor: '#6B5FCF',
-                fillOpacity: 0.2,
-                color: '#6B5FCF',
-                weight: 2,
-              }}
-            />
-            <Marker position={currentLocation} icon={CurrentLocationIcon}>
-              <Popup>
-                <div className="text-sm">
-                  <strong className="text-purple-600">📍 Your Location</strong>
-                  <br />
-                  <span className="text-gray-600">Lat: {currentLocation[0].toFixed(4)}</span>
-                  <br />
-                  <span className="text-gray-600">Lng: {currentLocation[1].toFixed(4)}</span>
-                </div>
-              </Popup>
-            </Marker>
-          </>
-        )}
 
         {/* <Marker position={DEFAULT_CENTER}>
           <Popup>
@@ -941,97 +762,81 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
 
         {/* Trench Polylines and Markers */}
         {layers.Trench && trenchData.map((trench) => {
-          let coordinates = trench.coordinates.map((coord: any) => [coord?.latitude, coord?.longitude]);
-          let coord = [
-            [trench.startPit.latitude, trench.startPit.longitude],
-            ...coordinates,
-            [trench.endPit.latitude, trench.endPit.longitude],
-          ]
-          if (coordinates.length === 0) {
-            coord = [
-              [trench.startPit.latitude, trench.startPit.longitude],
-              [trench.endPit.latitude, trench.endPit.longitude],
-            ]
-          }
+          const fromSelection = selectedTrenchId === trench._id && trenchPitCoordinates.length > 0;
+          const savedPoints = fromSelection ? trenchPitCoordinates : pointsForTrench(trench._id, pitCoordinate);
+          const positions = trenchPositions(trench, savedPoints, true);
+          const start = asLatLng(trench.startPit);
+          const end = asLatLng(trench.endPit);
+          if (positions.length < 2 && !start && !end) return null;
           return (
             <div key={trench._id}>
-              <Polyline
-                positions={[
-                  ...coord
-                ]}
-                pathOptions={{
-                  color: selectedTrenchId === trench._id ? '#dc2626' : TRENCH_LINE_COLOR,
-                  weight: 4,
-                  opacity: 0.9,
-                  dashArray: '10, 5'
-                }}
-                eventHandlers={{
-                  add: (event) => {
-                    const target = event.target as L.Layer & { options: Record<string, unknown> };
-                    target.options.gisKind = "trench";
-                    target.options.gisId = trench._id;
-                  },
-                  click: () => {
-                    setSelectedTrenchId(selectedTrenchId === trench._id ? null : trench._id);
-                  }
-                }}
-              >
-                <Popup maxWidth={320}>
-                  <TrenchLineSummaryPopup trench={trench} onMoreClick={handleTrenchMoreClick} />
-                </Popup>
-              </Polyline>
+              {positions.length >= 2 && (
+                <Polyline
+                  positions={positions}
+                  pathOptions={{
+                    color: selectedTrenchId === trench._id ? '#dc2626' : TRENCH_LINE_COLOR,
+                    weight: 4,
+                    opacity: 0.9,
+                    dashArray: '10, 5'
+                  }}
+                  eventHandlers={{
+                    add: (event) => {
+                      const target = event.target as L.Layer & { options: Record<string, unknown> };
+                      target.options.gisKind = "trench";
+                      target.options.gisId = trench._id;
+                    },
+                    click: () => {
+                      setSelectedTrenchId(selectedTrenchId === trench._id ? null : trench._id);
+                    }
+                  }}
+                >
+                  <Popup maxWidth={320}>
+                    <TrenchLineSummaryPopup trench={trench} onMoreClick={handleTrenchMoreClick} />
+                  </Popup>
+                </Polyline>
+              )}
 
+              {start && (
+                <Marker
+                  position={start}
+                  icon={markerIcons.trenchStart}
+                  {...remember("trench-start", trench._id)}
+                >
+                  <Popup maxWidth={320}>
+                    <PitSummaryPopup
+                      pit={trench.startPit}
+                      caption="Trench Start"
+                      onMoreClick={handleTrenchMoreClick1}
+                    />
+                  </Popup>
+                </Marker>
+              )}
 
-              <Marker
-                position={[trench.startPit.latitude, trench.startPit.longitude]}
-                icon={markerIcons.trenchStart}
-                {...remember("trench-start", trench._id)}
-              >
-                <Popup maxWidth={320}>
-                  <PitSummaryPopup
-                    pit={trench.startPit}
-                    caption="Trench Start"
-                    onMoreClick={handleTrenchMoreClick1}
-                  />
-                </Popup>
-              </Marker>
+              {end && (
+                <Marker
+                  position={end}
+                  icon={markerIcons.trenchEnd}
+                  {...remember("trench-end", trench._id)}
+                >
+                  <Popup maxWidth={320}>
+                    <PitSummaryPopup
+                      pit={trench.endPit}
+                      caption="Trench End"
+                      onMoreClick={handleTrenchMoreClick1}
+                    />
+                  </Popup>
+                </Marker>
+              )}
 
-              <Marker
-                position={[trench.endPit.latitude, trench.endPit.longitude]}
-                icon={markerIcons.trenchEnd}
-                {...remember("trench-end", trench._id)}
-              >
-                <Popup maxWidth={320}>
-                  <PitSummaryPopup
-                    pit={trench.endPit}
-                    caption="Trench End"
-                    onMoreClick={handleTrenchMoreClick1}
-                  />
-                </Popup>
-              </Marker>
+              {savedPoints.filter((pitCoord) => asLatLng(pitCoord)).map((pitCoord) => (
+                <PitCoordinateMarker key={pitCoord._id} pitCoordinate={pitCoord}>
+                  <PitCoordinateSummaryPopup pitCoordinate={pitCoord} onMoreClick={handlePitCoordinateMoreClick} />
+                </PitCoordinateMarker>
+              ))}
             </div>
           )
         }
 
-        )}
-
-        {layers.Trench && selectedTrenchId && trenchPitCoordinates.length > 0 && (
-          <>
-            <Polyline
-              positions={trenchPitCoordinates.map(coord => [coord.latitude, coord.longitude])}
-              pathOptions={{
-                color: '#10b981',
-                weight: 3,
-                opacity: 0.8,
-                dashArray: '5, 5'
-              }}
-            />
-            {trenchPitCoordinates.map((pitCoord) => (
-              <PitCoordinateMarker key={pitCoord._id} pitCoordinate={pitCoord}>
-                <PitCoordinateSummaryPopup pitCoordinate={pitCoord} onMoreClick={handlePitCoordinateMoreClick} />
-              </PitCoordinateMarker>
-            ))}
-          </>
         )}
 
         {/* Coupler Markers with Summary Popups */}
@@ -1071,8 +876,6 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
 
 
       </MapContainer>
-
-      <LocationButton onClick={requestUserLocation} isLoading={isLoadingLocation} />
 
       <CoordinateDisplay
         lat={coordinates.lat}

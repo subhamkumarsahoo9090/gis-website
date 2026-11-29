@@ -29,7 +29,7 @@ export type ParsedKml = {
 type StylePaint = {
   line?: { color: string; opacity: number; width: number };
   poly?: { color: string; opacity: number };
-  icon?: { color: string; opacity: number; scale: number };
+  icon?: { color: string; opacity: number; scale: number; symbol?: boolean };
 };
 
 const MAX_UNCOMPRESSED = 40 * 1024 * 1024;
@@ -107,13 +107,13 @@ function readStyle(el: Element): StylePaint {
   if (iconEl) {
     const color = kmlColor(text(child(iconEl, "color")));
     const scale = Number(text(child(iconEl, "scale")));
-    if (color) {
-      paint.icon = {
-        color: color.hex,
-        opacity: color.opacity,
-        scale: Number.isFinite(scale) && scale > 0 ? scale : 1,
-      };
-    }
+    const href = text(child(child(iconEl, "Icon") || iconEl, "href"));
+    paint.icon = {
+      color: color?.hex ?? "",
+      opacity: color?.opacity ?? 0,
+      scale: Number.isFinite(scale) && scale > 0 ? scale : 1,
+      symbol: Boolean(href),
+    };
   }
   return paint;
 }
@@ -206,8 +206,11 @@ function readAttributes(pm: Element): KmlAttribute[] {
 function paintFor(kind: KmlFeature["kind"], style: StylePaint) {
   const fallback = "#d97706";
   if (kind === "point") {
-    const src = style.icon ?? style.line;
-    const color = src?.color ?? fallback;
+    if (style.icon?.symbol && !style.icon.color) {
+      return { color: fallback, opacity: 0, weight: 0, fillColor: fallback, fillOpacity: 0, radius: 0 };
+    }
+    const src = style.icon?.color ? style.icon : style.line;
+    const color = src?.color || fallback;
     const opacity = src?.opacity ?? 1;
     return {
       color,

@@ -50,7 +50,8 @@ export function RackDetailModal({ rack, onClose }: RackDetailModalProps) {
       <button
         type="button"
         aria-label="Close details"
-        className="absolute inset-0 bg-slate-900/40 rack-backdrop"
+        className="absolute top-0 bottom-0 right-0 bg-slate-900/40 rack-backdrop"
+        style={{ left: "var(--sidebar-w, 0px)" }}
         onClick={onClose}
       />
       <div

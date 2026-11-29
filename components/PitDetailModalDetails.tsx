@@ -161,6 +161,23 @@ export function PitDetailModalDetails({
 
   return (
     <div className="space-y-5">
+      <StoredRecord
+        data={pit}
+        exclude={[
+          "name",
+          "depth",
+          "roadoffset",
+          "chainageNumber",
+          "roadside",
+          "latitude",
+          "longitude",
+          "blockcode",
+          "isManHole",
+          "isCoupler",
+          "landmarks",
+        ]}
+      />
+
       <div className="grid grid-cols-4 gap-2">
         {SPEC_ITEMS.map(({ label, getValue, icon, accent }) => (
           <div key={label} className="relative min-w-0 overflow-hidden rounded-[6px] border border-[#e6e8ee] bg-white px-2.5 py-2.5">
@@ -644,23 +661,6 @@ export function PitDetailModalDetails({
           )}
         </div>
       )}
-
-      <StoredRecord
-        data={pit}
-        exclude={[
-          "name",
-          "depth",
-          "roadoffset",
-          "chainageNumber",
-          "roadside",
-          "latitude",
-          "longitude",
-          "blockcode",
-          "isManHole",
-          "isCoupler",
-          "landmarks",
-        ]}
-      />
 
       <MediaLightbox
         items={mediaItems}

@@ -357,7 +357,11 @@ const StateDistrictTree = () => {
                 <Checkbox
                   checked={isChecked}
                   indeterminate={isIndeterminate(node)}
-                  onChange={() => toggleSelect(node)}
+                  onChange={() => {
+                    const turningOn = !selected.has(node.id);
+                    toggleSelect(node);
+                    if (turningOn) focusArea(node, "zoom");
+                  }}
                 />
                 <span
                   className={`flex-1 min-w-0 truncate text-[13px] leading-5 ${

@@ -208,7 +208,13 @@ export function AssetDetailDrawer({ view, onClose }: { view: AssetView; onClose:
 
   return (
     <div className="fixed inset-x-0 bottom-0 z-[2000]" style={{ top: 88 }}>
-      <button type="button" aria-label="Close details" className="absolute inset-0 bg-slate-900/40" onClick={onClose} />
+      <button
+        type="button"
+        aria-label="Close details"
+        className="absolute top-0 bottom-0 right-0 bg-slate-900/40"
+        style={{ left: "var(--sidebar-w, 0px)" }}
+        onClick={onClose}
+      />
       <div className="absolute top-0 right-0 h-full bg-white border-l border-[#e6e8ee] shadow-xl flex flex-col" style={{ width: "40vw" }}>
         <div className="h-1 bg-gradient-to-r from-[#6B5FCF] via-indigo-500 to-sky-400" />
         <div className="px-4 py-3 border-b border-[#eef0f3] bg-gradient-to-b from-[#f5f3ff] to-white">

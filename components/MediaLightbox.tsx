@@ -5,8 +5,10 @@ import { createPortal } from "react-dom";
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
   ExternalLink,
   Image as ImageIcon,
+  Loader2,
   Play,
   RotateCw,
   Video,
@@ -15,6 +17,7 @@ import {
   ZoomOut,
   Maximize,
 } from "lucide-react";
+import { showErrorToast } from "@/utils/toast";
 
 export interface MediaItem {
   type: "image" | "video";
@@ -33,6 +36,67 @@ const MAX_ZOOM = 5;
 const ZOOM_STEP = 0.5;
 
 const clampZoom = (value: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, value));
+
+function fileExtension(src: string, type: "image" | "video") {
+  try {
+    const path = new URL(src, "http://local").pathname;
+    const match = path.match(/\.([a-z0-9]{2,5})$/i);
+    if (match) return match[1].toLowerCase();
+  } catch {
+    /* keep the type default */
+  }
+  return type === "image" ? "jpg" : "mp4";
+}
+
+function downloadFileName(title: string | undefined, type: "image" | "video", position: number, src: string) {
+  const base = (title || type)
+    .replace(/\.[a-z0-9]{2,5}$/i, "")
+    .replace(/[^a-zA-Z0-9_-]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 60) || type;
+  return `${base}-${type}-${position}.${fileExtension(src, type)}`;
+}
+
+/** Cloudinary delivers the original file as a download when fl_attachment is set. */
+function cloudinaryAttachmentUrl(src: string, filename: string) {
+  try {
+    const url = new URL(src);
+    if (url.hostname !== "res.cloudinary.com" || !url.pathname.includes("/upload/")) return null;
+    if (url.pathname.includes("/fl_attachment")) return url.toString();
+    const stem = filename.replace(/\.[^.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 80) || "media";
+    url.pathname = url.pathname.replace("/upload/", `/upload/fl_attachment:${stem}/`);
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+function saveBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+async function fetchMediaBlob(src: string) {
+  try {
+    const direct = await fetch(src);
+    if (direct.ok) return await direct.blob();
+  } catch {
+    /* Cross-origin hosts often block reading the file in the page. */
+  }
+  if (src.startsWith("blob:") || src.startsWith("data:")) {
+    throw new Error("unavailable");
+  }
+  const proxied = await fetch(`/api/download-media?url=${encodeURIComponent(src)}`);
+  if (!proxied.ok) throw new Error("unavailable");
+  return proxied.blob();
+}
 
 function ToolButton({
   onClick,
@@ -64,6 +128,7 @@ export function MediaLightbox({ items, index, onIndexChange, title }: MediaLight
   const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
+  const [downloading, setDownloading] = useState(false);
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [dragging, setDragging] = useState(false);
   const dragStart = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
@@ -78,6 +143,7 @@ export function MediaLightbox({ items, index, onIndexChange, title }: MediaLight
 
   useEffect(() => {
     setFailed(false);
+    setDownloading(false);
     resetView();
   }, [index, resetView]);
 
@@ -130,6 +196,29 @@ export function MediaLightbox({ items, index, onIndexChange, title }: MediaLight
   const caption = `${item.type === "image" ? "Image" : "Video"} ${position} of ${typeTotal}`;
   const transformed = zoom !== 1 || rotation % 360 !== 0;
 
+  const downloadCurrent = async () => {
+    if (!item || downloading) return;
+    const filename = downloadFileName(title, item.type, position, item.src);
+    const attachmentUrl = cloudinaryAttachmentUrl(item.src, filename);
+    if (attachmentUrl) {
+      const link = document.createElement("a");
+      link.href = attachmentUrl;
+      link.rel = "noreferrer";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      return;
+    }
+    setDownloading(true);
+    try {
+      saveBlob(await fetchMediaBlob(item.src), filename);
+    } catch {
+      showErrorToast("Could not download this file.");
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const onPointerDown = (e: React.PointerEvent) => {
     if (!isImage || zoom <= 1) return;
     e.currentTarget.setPointerCapture(e.pointerId);
@@ -161,7 +250,7 @@ export function MediaLightbox({ items, index, onIndexChange, title }: MediaLight
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="h-[52px] shrink-0 flex items-center justify-between gap-3 pl-4 pr-2 border-b border-[#eef0f3]">
+        <div className="min-h-[52px] shrink-0 flex items-center justify-between gap-3 pl-4 pr-2 py-2 border-b border-[#eef0f3]">
           <div className="flex items-center gap-2.5 min-w-0">
             <span className="w-8 h-8 shrink-0 inline-flex items-center justify-center rounded-[6px] bg-[#f3f1fd] text-[#6B5FCF]">
               {item.type === "image" ? <ImageIcon className="w-4 h-4" /> : <Video className="w-4 h-4" />}
@@ -172,7 +261,7 @@ export function MediaLightbox({ items, index, onIndexChange, title }: MediaLight
             </div>
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 flex-wrap justify-end">
             {item.type === "image" && (
               <>
                 <div className="flex items-center gap-0.5 px-1 h-9 rounded-[6px] border border-[#eef0f3] bg-[#fafbfc]">
@@ -196,6 +285,15 @@ export function MediaLightbox({ items, index, onIndexChange, title }: MediaLight
                 <span className="w-px h-5 bg-gray-200 mx-1" />
               </>
             )}
+            <button
+              type="button"
+              onClick={downloadCurrent}
+              disabled={downloading}
+              className="h-8 px-2.5 inline-flex items-center gap-1.5 text-[12px] font-medium text-gray-700 rounded-[6px] border border-[#e6e8ee] hover:bg-gray-50 transition-colors disabled:opacity-60"
+            >
+              {downloading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
+              {downloading ? "Downloading…" : "Download"}
+            </button>
             <a
               href={item.src}
               target="_blank"

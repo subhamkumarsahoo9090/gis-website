@@ -302,20 +302,35 @@ export function removeExternalFile(id: string) {
   });
 }
 
+async function readDownloadError(error: unknown, fallback: string) {
+  const data = (error as { response?: { data?: unknown } })?.response?.data;
+  if (data instanceof Blob) {
+    try {
+      const parsed = JSON.parse(await data.text()) as { message?: string };
+      if (parsed?.message) return new Error(parsed.message);
+    } catch {
+      return new Error(fallback);
+    }
+  }
+  return apiMessage(error, fallback);
+}
+
 export async function downloadExternalFile(id: string) {
   const file = snapshot.files.find((item) => item.id === id);
   if (!file) throw new Error("That file is no longer available to download.");
   try {
     const response = await api.get(API_ROUTES.EXTERNAL_LAYER_FILE(id), { responseType: "blob", timeout: 60000 });
+    const type = String(response.headers?.["content-type"] || response.data?.type || "");
+    const name = /kml|xml/i.test(type) ? `${file.fileName.replace(/\.[^.]+$/, "")}.kml` : file.fileName;
     const url = URL.createObjectURL(response.data);
     const link = document.createElement("a");
     link.href = url;
-    link.download = file.fileName;
+    link.download = name;
     document.body.appendChild(link);
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
   } catch (error) {
-    throw apiMessage(error, "Could not download that file.");
+    throw await readDownloadError(error, "Could not download that file.");
   }
 }

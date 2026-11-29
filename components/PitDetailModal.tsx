@@ -288,7 +288,8 @@ const {pitUpdateFlag,setPitUpdateFlag}=useAuth();
       <button
         type="button"
         aria-label="Close details"
-        className="absolute inset-0 bg-slate-900/40 pit-backdrop"
+        className="absolute top-0 bottom-0 right-0 bg-slate-900/40 pit-backdrop"
+        style={{ left: "var(--sidebar-w, 0px)" }}
         onClick={onClose}
       />
       <div className="absolute top-0 right-0 h-full bg-white border-l border-[#e6e8ee] shadow-xl flex flex-col pit-drawer" style={{ width: "40vw" }}>
