@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Loader2, LocateFixed, Minus, Plus, Scan, Search } from "lucide-react";
 import { regionService } from "@/services/region.service";
 import { useAuth } from "@/context/contextProvider";
 import { geocodeArea } from "@/utils/geocodeArea";
 import { showErrorToast } from "@/utils/toast";
+import { loadView, saveView, type SavedTreeNode } from "@/lib/viewState";
 
 type AreaAction = "zoom" | "boundary";
 
@@ -122,6 +123,7 @@ const StateDistrictTree = () => {
   const { mapFocus, setMapFocus } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
+  const restored = useRef(false);
 
   const load = async (node: TreeNode | null) => {
     const key = node?.id ?? ROOT;
@@ -147,9 +149,49 @@ const StateDistrictTree = () => {
   };
 
   useEffect(() => {
-    load(null);
+    let cancel = false;
+    (async () => {
+      const saved = loadView();
+      const expandedNodes = (saved.treeExpanded || []).filter(
+        (node): node is SavedTreeNode =>
+          Boolean(node) && typeof node.id === "string" && node.level in LEVEL_META
+      );
+      setExpanded(new Set(expandedNodes.map((node) => node.id)));
+      setSelected(new Set((saved.treeSelected || []).filter((id) => typeof id === "string")));
+      const next: Record<string, TreeNode[]> = {};
+      try {
+        next[ROOT] = await fetchChildren(null);
+      } catch (error) {
+        console.error("Failed to load hierarchy level:", error);
+        if (!cancel) setErrors((prev) => ({ ...prev, [ROOT]: true }));
+      }
+      for (const node of expandedNodes) {
+        if (!LEVEL_META[node.level as Level].child) continue;
+        try {
+          next[node.id] = await fetchChildren(node as TreeNode);
+        } catch (error) {
+          console.error("Failed to restore hierarchy level:", error);
+        }
+      }
+      if (cancel) return;
+      setChildren((prev) => ({ ...prev, ...next }));
+      restored.current = true;
+    })();
+    return () => {
+      cancel = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!restored.current) return;
+    const byId = new Map<string, TreeNode>();
+    Object.values(children).flat().forEach((node) => byId.set(node.id, node));
+    saveView({
+      treeExpanded: [...expanded].map((id) => byId.get(id)).filter((node): node is TreeNode => Boolean(node)),
+      treeSelected: [...selected],
+    });
+  }, [expanded, selected, children]);
 
   const toggleExpand = (node: TreeNode) => {
     setExpanded((prev) => {

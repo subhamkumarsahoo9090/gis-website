@@ -1,4 +1,5 @@
 import type { Rack } from "@/services/rack.service";
+import { formatWhen } from "@/utils/formatDate";
 
 interface RackSummaryPopupProps {
   rack: Rack;
@@ -13,7 +14,7 @@ export function RackSummaryPopup({ rack, onMoreClick }: RackSummaryPopupProps) {
   if (rack.accuracy != null) rows.push(["Accuracy", `${rack.accuracy} m`]);
   if (rack.images?.length) rows.push(["Images", String(rack.images.length)]);
   if (rack.videos?.length) rows.push(["Videos", String(rack.videos.length)]);
-  rows.push(["Updated", new Date(rack.updatedAt || rack.createdAt).toLocaleDateString()]);
+  rows.push(["Updated", formatWhen(rack.updatedAt || rack.createdAt)]);
 
   return (
     <div className="w-[250px] bg-white text-left [&_p]:m-0">

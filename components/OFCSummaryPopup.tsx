@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { OFC } from "@/types/ofc";
 import { downloadData, type DownloadFormat } from '../utils/downloadUtils';
+import { blockCodeText } from "@/lib/refId";
+import { formatWhen } from "@/utils/formatDate";
 
 interface OFCSummaryPopupProps {
   ofc: OFC;
@@ -28,7 +30,7 @@ const OFCSummaryPopup = ({ ofc, onMoreClick, pointStatus }: OFCSummaryPopupProps
     
     doc.setFontSize(10);
     doc.text(`Report ID: ${data._id?.slice(-8) || 'N/A'}`, 10, 20);
-    doc.text(`Generated: ${new Date().toLocaleString()}`, 10, 27);
+    doc.text(`Generated: ${formatWhen(new Date())}`, 10, 27);
     
     let y = 40;
     
@@ -130,9 +132,9 @@ const OFCSummaryPopup = ({ ofc, onMoreClick, pointStatus }: OFCSummaryPopupProps
     doc.setFontSize(10);
     const metadata = [
       { label: 'Created By', value: data.createdBy?.slice(-8) || 'N/A' },
-      { label: 'Block Code', value: data.blockcode || 'N/A' },
-      { label: 'Created At', value: new Date(data.createdAt).toLocaleString() },
-      { label: 'Last Updated', value: new Date(data.updatedAt).toLocaleString() },
+      { label: 'Block Code', value: blockCodeText(data.blockcode) || 'N/A' },
+      { label: 'Created At', value: formatWhen(data.createdAt) },
+      { label: 'Last Updated', value: formatWhen(data.updatedAt) },
     ];
     
     metadata.forEach(info => {
@@ -345,7 +347,7 @@ const OFCSummaryPopup = ({ ofc, onMoreClick, pointStatus }: OFCSummaryPopupProps
         <div className="flex items-center justify-between text-[10px] text-gray-600">
           <span>Updated</span>
           <span>
-            {new Date(ofc?.updatedAt || Date.now()).toLocaleDateString()}
+            {formatWhen(ofc?.updatedAt || Date.now())}
           </span>
         </div>
       </div>

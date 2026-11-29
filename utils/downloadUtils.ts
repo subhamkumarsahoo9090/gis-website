@@ -1,5 +1,6 @@
 // utils/downloadUtils.ts
 import { jsPDF } from 'jspdf';
+import { formatWhen } from './formatDate';
 
 export type DownloadFormat = 'json' | 'csv' | 'pdf' | 'excel' | 'shp';
 
@@ -29,7 +30,8 @@ const flattenObject = (obj: any, prefix = '', excludeKeys: string[] = []): Recor
       }
     } else {
       // Handle primitive values
-      acc[pre + key] = value === null || value === undefined ? '' : String(value);
+      const text = value === null || value === undefined ? '' : String(value);
+      acc[pre + key] = /^\d{4}-\d{2}-\d{2}T/.test(text) ? formatWhen(text) : text;
     }
     return acc;
   }, {} as Record<string, string>);
@@ -80,7 +82,7 @@ const generateManholePdfContent = (data: any, doc: any) => {
   
   doc.setFontSize(10);
   doc.text(`Report ID: ${data._id?.slice(-8) || 'N/A'}`, 10, 20);
-  doc.text(`Generated: ${new Date().toLocaleString()}`, 10, 27);
+  doc.text(`Generated: ${formatWhen(new Date())}`, 10, 27);
   
   let y = 40;
   
@@ -174,8 +176,8 @@ const generateManholePdfContent = (data: any, doc: any) => {
   doc.setFontSize(10);
   const metadata = [
     { label: 'Created By', value: data.createdBy?.slice(-8) || 'N/A' },
-    { label: 'Created At', value: new Date(data.createdAt).toLocaleString() },
-    { label: 'Last Updated', value: new Date(data.updatedAt).toLocaleString() },
+    { label: 'Created At', value: formatWhen(data.createdAt) },
+    { label: 'Last Updated', value: formatWhen(data.updatedAt) },
   ];
   
   metadata.forEach(info => {
@@ -396,7 +398,7 @@ export const downloadAsPdf = async (
       doc.text('Data Export Report', 10, 10);
       
       doc.setFontSize(10);
-      doc.text(`Generated: ${new Date().toLocaleString()}`, 10, 20);
+      doc.text(`Generated: ${formatWhen(new Date())}`, 10, 20);
       y = 30;
       
       Object.entries(data).forEach(([key, value]) => {

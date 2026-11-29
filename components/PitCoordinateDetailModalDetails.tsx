@@ -2,6 +2,7 @@
 
 import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
+import { formatWhen } from "@/utils/formatDate";
 
 interface PitCoordinateDetailModalDetailsProps {
   pitCoordinate: any;
@@ -30,24 +31,15 @@ export function PitCoordinateDetailModalDetails({
 }: PitCoordinateDetailModalDetailsProps) {
   return (
     <div className="space-y-6">
-      <StoredRecord data={pitCoordinate} />
       {/* Specifications Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-gradient-to-br from-emerald-50 to-emerald-100 p-4 rounded-xl border border-emerald-200">
-          <p className="text-sm text-emerald-700 font-semibold mb-1">Depth</p>
-          <p className="text-2xl font-bold text-gray-900">{pitCoordinate.depth || 0}m</p>
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-[6px] border border-[#e6e8ee] bg-white px-3 py-2.5">
+          <p className="text-[11px] text-gray-500">Depth</p>
+          <p className="text-base font-semibold text-gray-900 mt-0.5">{pitCoordinate.depth || 0}m</p>
         </div>
-        <div className="bg-gradient-to-br from-teal-50 to-teal-100 p-4 rounded-xl border border-teal-200">
-          <p className="text-sm text-teal-700 font-semibold mb-1">Road Offset</p>
-          <p className="text-2xl font-bold text-gray-900">{pitCoordinate.roadoffset || 0}m</p>
-        </div>
-        <div className="bg-gradient-to-br from-cyan-50 to-cyan-100 p-4 rounded-xl border border-cyan-200">
-          <p className="text-sm text-cyan-700 font-semibold mb-1">Latitude</p>
-          <p className="text-2xl font-bold text-gray-900">{pitCoordinate.latitude?.toFixed(6) || 'N/A'}</p>
-        </div>
-        <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-xl border border-blue-200">
-          <p className="text-sm text-blue-700 font-semibold mb-1">Longitude</p>
-          <p className="text-2xl font-bold text-gray-900">{pitCoordinate.longitude?.toFixed(6) || 'N/A'}</p>
+        <div className="rounded-[6px] border border-[#e6e8ee] bg-white px-3 py-2.5">
+          <p className="text-[11px] text-gray-500">Road offset</p>
+          <p className="text-base font-semibold text-gray-900 mt-0.5">{pitCoordinate.roadoffset || 0}m</p>
         </div>
       </div>
 
@@ -216,7 +208,7 @@ export function PitCoordinateDetailModalDetails({
                 <div className="flex items-center justify-between mb-2">
                   <h4 className="font-semibold text-gray-800">Created By</h4>
                   <span className="text-xs text-gray-500">
-                    {new Date(pitCoordinate.createdAt).toLocaleDateString()}
+                    {formatWhen(pitCoordinate.createdAt)}
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
@@ -322,6 +314,10 @@ export function PitCoordinateDetailModalDetails({
 
       {/* Media Section */}
       <MediaGallery images={pitCoordinate.images} videos={pitCoordinate.videos} title={"Pit coordinate media"} />
+      <StoredRecord
+        data={pitCoordinate}
+        exclude={["depth", "roadoffset", "latitude", "longitude", "roadside", "createdBy", "createdAt", "prevCoordinate", "nextCoordinate"]}
+      />
     </div>
   );
 }

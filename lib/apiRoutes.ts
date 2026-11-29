@@ -6,6 +6,7 @@ export const API_ROUTES = {
   LOGOUT: '/auth/logout',
   REGION: '/area/region',
   PROVINCE: '/area/province',
+  PROVINCES: '/area/provinces',
   GETPROVINCE: (id:any) => `/area/province/by-region/${id}`,
   BLOCK: '/area/block',
   GETBLOCKSBYPROVINCE: (provinceId: any) => `/area/blocks/by-province/${provinceId}`,

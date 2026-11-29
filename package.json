@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "axios": "^1.19.0",
+    "india-states-districts": "^1.8.0",
     "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.562.0",

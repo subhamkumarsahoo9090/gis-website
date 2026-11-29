@@ -1,3 +1,5 @@
+import { formatWhen } from "@/utils/formatDate";
+
 interface TrenchSummaryPopupProps {
   trench: any;
   onMoreClick?: (trench: any) => void;
@@ -114,7 +116,7 @@ const TrenchSummaryPopup = ({ trench, onMoreClick ,pitType}: TrenchSummaryPopupP
             </svg>
             <span>Updated</span>
           </div>
-          <span>{new Date(trench.updatedAt || Date.now()).toLocaleDateString()}</span>
+          <span>{formatWhen(trench.updatedAt || Date.now())}</span>
         </div>
       </div>
     </div>

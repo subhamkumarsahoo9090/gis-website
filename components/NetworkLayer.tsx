@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/context/contextProvider";
 import { useMapIcons } from "@/hooks/useMapIcons";
+import { loadView, saveView } from "@/lib/viewState";
 
 /* ---------- Reusable Checkbox ---------- */
 interface TitleCheckBoxProps {
@@ -128,6 +129,24 @@ const NetworkLayer = () => {
     layers: false,
     pointManagement: false,
   });
+  const [sectionsReady, setSectionsReady] = useState(false);
+
+  useEffect(() => {
+    const saved = loadView().networkSections;
+    if (saved) {
+      setExpanded((prev) => ({
+        structure1: typeof saved.structure1 === "boolean" ? saved.structure1 : prev.structure1,
+        layers: typeof saved.layers === "boolean" ? saved.layers : prev.layers,
+        pointManagement: typeof saved.pointManagement === "boolean" ? saved.pointManagement : prev.pointManagement,
+      }));
+    }
+    setSectionsReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!sectionsReady) return;
+    saveView({ networkSections: expanded });
+  }, [expanded, sectionsReady]);
 
   const toggleSection = (section: SectionKey) => {
     setExpanded((prev) => ({

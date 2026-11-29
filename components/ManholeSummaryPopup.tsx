@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { downloadData, downloadManholeData, type DownloadFormat } from '../utils/downloadUtils';
+import { formatWhen } from '@/utils/formatDate';
 
 interface ManholeSummaryPopupProps {
   manhole: any;
@@ -216,7 +217,7 @@ const handleDownload = async (format: DownloadFormat) => {
         <div className="flex items-center justify-between text-xs text-gray-600">
           <span>Updated</span>
           <span>
-            {new Date(manhole?.updatedAt || Date.now()).toLocaleDateString()}
+            {formatWhen(manhole?.updatedAt || Date.now())}
           </span>
         </div>
       </div>

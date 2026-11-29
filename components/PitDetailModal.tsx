@@ -6,6 +6,7 @@ import { PitDetailModalDetails } from "./PitDetailModalDetails";
 import { PitDetailModalEdit } from "./PitDetailModalEdit";
 import { showSuccessToast, showErrorToast, showLoadingToast, dismissToast } from "@/utils/toast";
 import { useAuth } from "@/context/contextProvider";
+import { refId } from "@/lib/refId";
 
 interface PitDetailModalProps {
   pit: any;
@@ -30,11 +31,11 @@ export function PitDetailModal({ pit, isOpen, onClose, onSave }: PitDetailModalP
 const {pitUpdateFlag,setPitUpdateFlag}=useAuth();
   useEffect(() => {
     const fetchBlockInfo = async () => {
-      if (pit.blockcode) {
-        console.log('Calling API with blockcode:', pit.blockcode);
+      const blockId = refId(pit.blockcode);
+      if (blockId) {
         setIsLoadingBlock(true);
         try {
-          const response = await regionService.getAllInfoByBlockcode(pit.blockcode);
+          const response = await regionService.getAllInfoByBlockcode(blockId);
           setBlockInfo(response.data);
         } catch (error) {
           console.error('Error fetching block info:', error);
@@ -43,7 +44,6 @@ const {pitUpdateFlag,setPitUpdateFlag}=useAuth();
           setIsLoadingBlock(false);
         }
       } else {
-        console.log('No blockcode found');
         setBlockInfo(null);
       }
     };
@@ -81,7 +81,7 @@ const {pitUpdateFlag,setPitUpdateFlag}=useAuth();
       formData.append('roadoffset', editedPit.roadoffset.toString());
       formData.append('latitude', editedPit.latitude.toString());
       formData.append('longitude', editedPit.longitude.toString());
-      formData.append('blockcode', editedPit.blockcode);
+      formData.append('blockcode', refId(editedPit.blockcode));
       formData.append('chainageNumber', editedPit.chainageNumber.toString());
 
       // Append existing images and videos as existing* (backend keeps these)
@@ -169,7 +169,7 @@ const {pitUpdateFlag,setPitUpdateFlag}=useAuth();
       formData.append('roadoffset', pit.roadoffset.toString());
       formData.append('latitude', pit.latitude.toString());
       formData.append('longitude', pit.longitude.toString());
-      formData.append('blockcode', pit.blockcode);
+      formData.append('blockcode', refId(pit.blockcode));
       formData.append('chainageNumber', pit.chainageNumber.toString());
 
       /* Existing image URLs (match mobile: existingImages) */
@@ -242,7 +242,7 @@ const {pitUpdateFlag,setPitUpdateFlag}=useAuth();
       formData.append('roadoffset', pit.roadoffset.toString());
       formData.append('latitude', pit.latitude.toString());
       formData.append('longitude', pit.longitude.toString());
-      formData.append('blockcode', pit.blockcode);
+      formData.append('blockcode', refId(pit.blockcode));
       formData.append('chainageNumber', pit.chainageNumber.toString());
 
       // Keep existing URLs (backend field names)
@@ -288,7 +288,7 @@ const {pitUpdateFlag,setPitUpdateFlag}=useAuth();
       <button
         type="button"
         aria-label="Close details"
-        className="absolute inset-0 bg-slate-900/60 backdrop-blur-[4px] pit-backdrop"
+        className="absolute inset-0 bg-slate-900/40 pit-backdrop"
         onClick={onClose}
       />
       <div className="absolute top-0 right-0 h-full bg-white border-l border-[#e6e8ee] shadow-xl flex flex-col pit-drawer" style={{ width: "40vw" }}>

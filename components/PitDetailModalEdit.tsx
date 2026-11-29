@@ -1,3 +1,5 @@
+import { blockCodeText, refId } from "@/lib/refId";
+
 interface PitDetailModalEditProps {
   pit: any;
   editedPit: any;
@@ -101,9 +103,11 @@ export function PitDetailModalEdit({
   handleSave,
   handleCancel,
 }: PitDetailModalEditProps) {
+  const blockId = refId(editedPit.blockcode);
+  const codeText = blockCodeText(editedPit.blockcode);
   const selectedBlockId =
-    allBlocks.find((b) => b._id === editedPit.blockcode || b.code === editedPit.blockcode)?._id ||
-    editedPit.blockcode ||
+    allBlocks.find((b) => b._id === blockId || b.code === codeText)?._id ||
+    blockId ||
     "";
 
   return (
@@ -273,7 +277,7 @@ export function PitDetailModalEdit({
               </div>
             )}
           </div>
-        ) : editedPit.blockcode ? (
+        ) : codeText ? (
           <div className="flex items-start gap-2.5 p-3 rounded-[6px] border border-amber-200 bg-amber-50/60">
             <span className="shrink-0 w-7 h-7 rounded-[6px] bg-amber-100 text-amber-600 flex items-center justify-center">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -283,7 +287,7 @@ export function PitDetailModalEdit({
             <div className="min-w-0">
               <p className="text-sm font-semibold text-gray-800">Block information unavailable</p>
               <p className="text-xs text-gray-600 mt-0.5">
-                Details for <span className="font-mono text-[11px] break-all">{editedPit.blockcode}</span> couldn't be loaded.
+                Details for <span className="font-mono text-[11px] break-all">{codeText}</span> couldn't be loaded.
               </p>
             </div>
           </div>

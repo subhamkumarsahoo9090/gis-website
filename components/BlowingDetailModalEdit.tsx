@@ -1,5 +1,6 @@
 import { useState } from "react";
 import SelectField from "./SelectField";
+import { blockCodeText, refId } from "@/lib/refId";
 
 interface BlowingDetailModalEditProps {
   blowingManhole: any;
@@ -74,7 +75,7 @@ export function BlowingDetailModalEdit({
             <SelectField
               label="Block Code"
               name="blockcode"
-              value={allBlocks.find(b => b._id === editedBlowingManhole.blockcode || b.code === editedBlowingManhole.blockcode)?._id || editedBlowingManhole.blockcode || ""}
+              value={allBlocks.find(b => b._id === refId(editedBlowingManhole.blockcode) || b.code === blockCodeText(editedBlowingManhole.blockcode))?._id || refId(editedBlowingManhole.blockcode) || ""}
               onChange={handleBlockCodeChange}
               options={[
                 { label: "Select Block Code", value: "" },
@@ -102,7 +103,7 @@ export function BlowingDetailModalEdit({
                   <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                   </svg>
-                  Block Code: {allBlocks.find(b => b._id === editedBlowingManhole.blockcode)?.name || editedBlowingManhole.blockcode}
+                  Block Code: {allBlocks.find(b => b._id === refId(editedBlowingManhole.blockcode))?.name || blockCodeText(editedBlowingManhole.blockcode) || "N/A"}
                 </div>
               </div>
 
@@ -162,7 +163,7 @@ export function BlowingDetailModalEdit({
                 </div>
               )}
             </div>
-          ) : editedBlowingManhole.blockcode ? (
+          ) : blockCodeText(editedBlowingManhole.blockcode) ? (
             <div className="bg-gradient-to-r from-yellow-50 to-orange-50 p-4 rounded-lg border border-yellow-200">
               <div className="flex items-center gap-3">
                 <div className="flex-shrink-0">
@@ -173,7 +174,7 @@ export function BlowingDetailModalEdit({
                 <div>
                   <div className="font-semibold text-gray-800">Block Information Unavailable</div>
                   <div className="text-sm text-gray-600 mt-1">
-                    Block code <span className="font-mono font-semibold">{editedBlowingManhole.blockcode}</span> found but details couldn't be loaded
+                    Block code <span className="font-mono font-semibold">{blockCodeText(editedBlowingManhole.blockcode)}</span> found but details couldn't be loaded
                   </div>
                 </div>
               </div>

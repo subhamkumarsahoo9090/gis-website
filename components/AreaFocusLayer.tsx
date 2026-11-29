@@ -19,23 +19,42 @@ export function AreaFocusLayer() {
   // Keep Leaflet's cached size in sync with the container (sidebar toggle, route change).
   useEffect(() => {
     const container = map.getContainer();
-    const observer = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+    const observer = new ResizeObserver(() => {
+      if (container.clientWidth < 80 || container.clientHeight < 80) return;
+      map.invalidateSize({ pan: false });
+    });
     observer.observe(container);
     return () => observer.disconnect();
   }, [map]);
 
-  // A long animated flyTo leaves unpainted regions on some Chrome/GPU setups,
-  // so jump straight to the area instead.
+  // Jump to the area once the container has a real size. A saved camera from a
+  // half-drawn map can sit far outside the boundary, so that view is replaced.
   useEffect(() => {
     if (!mapFocus) return;
     let frame = 0;
-    map.whenReady(() => {
-      frame = requestAnimationFrame(() => {
-        map.invalidateSize({ pan: false });
+    let timer = 0;
+    const place = () => {
+      const container = map.getContainer();
+      if (container.clientWidth < 80 || container.clientHeight < 80) return;
+      map.invalidateSize({ pan: false });
+      const [[south, west], [north, east]] = mapFocus.bounds;
+      const center = map.getCenter();
+      const inside =
+        center.lat >= south && center.lat <= north && center.lng >= west && center.lng <= east;
+      if (!mapFocus.restoreView || !inside) {
         map.fitBounds(mapFocus.bounds, { padding: [40, 40], animate: false });
-      });
+      } else {
+        map.setView(center, map.getZoom(), { animate: false });
+      }
+    };
+    map.whenReady(() => {
+      frame = requestAnimationFrame(place);
+      timer = window.setTimeout(place, 200);
     });
-    return () => cancelAnimationFrame(frame);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [map, mapFocus]);
 
   if (!mapFocus?.showBoundary) return null;

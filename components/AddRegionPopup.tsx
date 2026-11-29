@@ -1,8 +1,10 @@
 "use client";
-import React, { useEffect, useState } from "react";
-import { MapPin, Globe, Building, Map, Save, Search, CircleDot, Home } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { MapPin, Globe, Building, Map, Save, Search, CircleDot, Home, Plus } from "lucide-react";
 import { regionService, Ring } from "@/services/region.service";
-import { showErrorToast } from "@/utils/toast";
+import { showErrorToast, showSuccessToast } from "@/utils/toast";
+import { CreatableSelect } from "@/components/CreatableSelect";
+import { allDistrictChoices, catalogMatches, districtChoices, singleCatalogMatch, stateChoices } from "@/lib/indiaLocations";
 
 const apiErrorMessage = (error: any, fallback: string) => {
   const status = error?.response?.status;
@@ -34,6 +36,21 @@ const createdRecord = (response: any) => {
   return record && record._id ? record : null;
 };
 
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+const provinceRegionId = (province: any) => {
+  if (!province?.region) return "";
+  return typeof province.region === "string" ? province.region : province.region._id || "";
+};
+
+const provinceRegionName = (province: any, regionList: any[]) => {
+  if (province?.region && typeof province.region === "object" && province.region.name) {
+    return String(province.region.name);
+  }
+  const id = provinceRegionId(province);
+  return regionList.find((region) => region._id === id)?.name || "";
+};
+
 const AddRegionPopup = () => {
   const [activeSection, setActiveSection] = useState<string>("region");
 
@@ -41,11 +58,13 @@ const AddRegionPopup = () => {
   const [regions, setRegions] = useState<any[]>([]);
   const [loadingRegions, setLoadingRegions] = useState(false);
   const [savingRegion, setSavingRegion] = useState(false);
+  const regionSaveLock = useRef(false);
 
   // Provinces data
   const [provinces, setProvinces] = useState<any[]>([]);
   const [loadingProvinces, setLoadingProvinces] = useState(false);
   const [savingProvince, setSavingProvince] = useState(false);
+  const provinceSaveLock = useRef(false);
 
   // All provinces for block selection
   const [allProvinces, setAllProvinces] = useState<any[]>([]);
@@ -62,7 +81,8 @@ const AddRegionPopup = () => {
 
   // Form states
   const [regionName, setRegionName] = useState("");
-  const [provinceName, setProvinceName] = useState("");
+  const [selectedDistrictNames, setSelectedDistrictNames] = useState<string[]>([]);
+  const [districtListExpanded, setDistrictListExpanded] = useState(false);
   const [selectedRegion, setSelectedRegion] = useState("");
   const [blockCode, setBlockCode] = useState("");
   const [selectedProvince, setSelectedProvince] = useState("");
@@ -150,6 +170,11 @@ const AddRegionPopup = () => {
 
   // Fetch provinces when region is selected
   useEffect(() => {
+    setDistrictListExpanded(false);
+  }, [selectedRegion, query]);
+
+  useEffect(() => {
+    setSelectedDistrictNames([]);
     if (selectedRegion) {
       fetchProvincesByRegion(selectedRegion);
     } else {
@@ -178,18 +203,49 @@ const AddRegionPopup = () => {
     }
   };
 
-  const handleSaveRegion = async () => {
-    if (!regionName.trim() || savingRegion) return;
+  const regionIdByName = (name: string) =>
+    regions.find((region) => sameName(String(region.name || ""), name))?._id || "";
+
+  const provinceIdByName = (name: string, regionId: string) => {
+    if (!name.trim() || !regionId) return "";
+    const fromAll = allProvinces.find(
+      (province) => provinceRegionId(province) === regionId && sameName(String(province.name || ""), name)
+    );
+    if (fromAll?._id) return fromAll._id;
+    if (regionId !== selectedRegion) return "";
+    return provinces.find((province) => sameName(String(province.name || ""), name))?._id || "";
+  };
+
+  const createRegionByName = async (raw: string): Promise<string | null> => {
+    const name = raw.trim();
+    if (!name || regionSaveLock.current) return null;
+    const existingId = regionIdByName(name);
+    if (existingId) {
+      showErrorToast(`"${name}" is already a state.`);
+      return null;
+    }
+    regionSaveLock.current = true;
     setSavingRegion(true);
     try {
-      const response = await regionService.createRegion({ name: regionName.trim() });
-      setRegionName("");
-      const region = createdRecord(response);
-      if (region) setRegions((prev) => [...prev, region]);
-      else await fetchRegions();
+      const response = await regionService.createRegion({ name });
+      let region = createdRecord(response);
+      if (region) {
+        setRegions((prev) => [...prev, region]);
+      } else {
+        const list = await regionService.getRegions();
+        const data = list.data?.data || [];
+        setRegions(data);
+        region = data.find((item: any) => sameName(String(item.name || ""), name)) || null;
+      }
+      setRegionName((current) => (sameName(current, name) ? "" : current));
+      showSuccessToast(`State "${region?.name || name}" added`);
+      return region?._id || null;
     } catch (error) {
       console.error("Failed to save region:", error);
+      showErrorToast(apiErrorMessage(error, "Couldn't save the state."));
+      return null;
     } finally {
+      regionSaveLock.current = false;
       setSavingRegion(false);
     }
   };
@@ -206,22 +262,82 @@ const AddRegionPopup = () => {
     }
   };
 
-  const handleSaveProvince = async () => {
-    if (!provinceName.trim() || !selectedRegion || savingProvince) return;
+  const createProvinceByName = async (raw: string, regionId: string): Promise<string | null> => {
+    const name = raw.trim();
+    if (!name || provinceSaveLock.current) return null;
+    if (!regionId) {
+      showErrorToast("Choose a state first.");
+      return null;
+    }
+    const existingId = provinceIdByName(name, regionId);
+    if (existingId) {
+      showErrorToast(`"${name}" is already a district in this state.`);
+      return null;
+    }
+    provinceSaveLock.current = true;
     setSavingProvince(true);
     try {
-      const response = await regionService.createProvince({ name: provinceName.trim(), regionId: selectedRegion });
-      setProvinceName("");
-      const province = createdRecord(response);
+      const response = await regionService.createProvince({ name, regionId });
+      let province = createdRecord(response);
+      if (province && !provinceRegionId(province)) province = { ...province, region: regionId };
       if (province) {
-        setProvinces((prev) => [...prev, province]);
         setAllProvinces((prev) => [...prev, province]);
+        if (regionId === selectedRegion) setProvinces((prev) => [...prev, province]);
       } else {
-        await Promise.all([fetchProvincesByRegion(selectedRegion), fetchAllProvinces()]);
+        const [byRegion, all] = await Promise.all([
+          regionService.getProvincesByRegion(regionId),
+          regionService.getAllProvinces(),
+        ]);
+        const allData = all.data?.data || [];
+        setAllProvinces(allData);
+        if (regionId === selectedRegion) setProvinces(byRegion.data?.data || []);
+        province =
+          allData.find(
+            (item: any) => provinceRegionId(item) === regionId && sameName(String(item.name || ""), name)
+          ) || null;
       }
+      showSuccessToast(`District "${province?.name || name}" added`);
+      return province?._id || null;
     } catch (error) {
       console.error("Failed to save province:", error);
+      showErrorToast(apiErrorMessage(error, "Couldn't save the district."));
+      return null;
     } finally {
+      provinceSaveLock.current = false;
+      setSavingProvince(false);
+    }
+  };
+
+  const saveSelectedDistricts = async () => {
+    if (!selectedRegion || selectedDistrictNames.length === 0 || provinceSaveLock.current) return;
+    provinceSaveLock.current = true;
+    setSavingProvince(true);
+    try {
+      const response = await regionService.createProvinces({
+        regionId: selectedRegion,
+        names: selectedDistrictNames,
+      });
+      const created = response.data?.data || [];
+      const skipped = response.data?.skipped || [];
+      if (created.length) {
+        setAllProvinces((prev) => [...prev, ...created]);
+        setProvinces((prev) => [...prev, ...created]);
+      }
+      setSelectedDistrictNames([]);
+      if (created.length === 1 && skipped.length === 0) {
+        showSuccessToast(`District "${created[0].name}" added`);
+      } else if (created.length > 0 && skipped.length > 0) {
+        showSuccessToast(`Added ${created.length} districts. ${skipped.length} were already in this state.`);
+      } else if (created.length > 0) {
+        showSuccessToast(`${created.length} districts added`);
+      } else {
+        showErrorToast("Those districts are already in this state.");
+      }
+    } catch (error) {
+      console.error("Failed to save districts:", error);
+      showErrorToast(apiErrorMessage(error, "Couldn't save the districts."));
+    } finally {
+      provinceSaveLock.current = false;
       setSavingProvince(false);
     }
   };
@@ -310,6 +426,8 @@ const AddRegionPopup = () => {
   const visibleProvinces = provinces.filter(
     (province) => !q || String(province.name || "").toLowerCase().includes(q)
   );
+  const shownProvinces = districtListExpanded || q ? visibleProvinces : visibleProvinces.slice(0, 5);
+  const moreDistricts = visibleProvinces.length - shownProvinces.length;
   const visibleBlocks = blocks.filter(
     (block) =>
       !q ||
@@ -340,9 +458,9 @@ const AddRegionPopup = () => {
   ];
 
   const sectionCopy = {
-    region: { title: "Add state", hint: "Create a state." },
-    province: { title: "Add district", hint: "Create a district inside a state." },
-    block: { title: "Add block", hint: "Create a block code inside a district." },
+    region: { title: "Add state", hint: "Type a name and pick the matching state. If it isn't in the list, you can create your own." },
+    province: { title: "Add district", hint: "Choose a state, then pick one or more districts. Save adds every district you selected." },
+    block: { title: "Add block", hint: "Search for a district, or create the district and its state without leaving this form." },
     ring: { title: "Add ring", hint: "Create a ring inside a block. You can list its GPs now or add them later." },
     gp: { title: "Add GP", hint: "Add a gram panchayat to a ring." },
     location: { title: "Add location", hint: "Add a location with coordinates." },
@@ -357,6 +475,22 @@ const AddRegionPopup = () => {
 
   const selectedRegionName = regions.find((region) => region._id === selectedRegion)?.name;
   const selectedProvinceName = allProvinces.find((province) => province._id === selectedProvince)?.name;
+  const stateOptions = stateChoices(regions.map((region) => ({ _id: region._id, name: String(region.name || "") })));
+  const currentStateDistrictOptions = districtChoices(
+    selectedRegionName || "",
+    provinces.map((province) => ({ _id: province._id, name: String(province.name || "") }))
+  );
+  const districtOptions = allDistrictChoices(
+    allProvinces.map((province) => ({
+      _id: province._id,
+      name: String(province.name || ""),
+      stateName: provinceRegionName(province, regions),
+    }))
+  );
+  const resolvedStateName = singleCatalogMatch(regionName, stateOptions) || regionName.trim();
+  const stateMustPick =
+    Boolean(regionName.trim()) && !singleCatalogMatch(regionName, stateOptions) && catalogMatches(regionName, stateOptions).length > 0;
+  const stateNameTaken = Boolean(resolvedStateName) && Boolean(regionIdByName(resolvedStateName));
 
   return (
     <div className="px-4 py-4">
@@ -404,17 +538,21 @@ const AddRegionPopup = () => {
             <div className="p-4 grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
               <label className="block">
                 <span className="block text-xs font-medium text-gray-600 mb-1">State name</span>
-                <input
-                  value={regionName}
-                  onChange={(e) => setRegionName(e.target.value)}
+                <CreatableSelect
+                  noun="state"
+                  options={stateOptions}
                   placeholder="Enter state name"
-                  className={fieldClass}
+                  text={regionName}
+                  onTextChange={setRegionName}
+                  onCreate={createRegionByName}
+                  busy={savingRegion}
                 />
               </label>
               <button
                 type="button"
-                onClick={handleSaveRegion}
-                disabled={savingRegion || !regionName.trim()}
+                onClick={() => createRegionByName(resolvedStateName)}
+                disabled={savingRegion || !regionName.trim() || stateNameTaken || stateMustPick}
+                title={stateMustPick ? "Choose a state from the list" : stateNameTaken ? "This state already exists" : undefined}
                 className={saveButtonClass}
               >
                 <Save className="w-4 h-4" />
@@ -426,6 +564,23 @@ const AddRegionPopup = () => {
               query={query}
               onQuery={setQuery}
               placeholder="Search states"
+              create={{
+                noun: "state",
+                taken: Boolean(query.trim()) && Boolean(regionIdByName(query)),
+                busy: savingRegion,
+                suggestions: catalogMatches(query, stateOptions).map((option) => ({
+                  label: option.label,
+                  added: option.source !== "package",
+                })),
+                onUseSuggestion: async (label: string) => {
+                  const id = await createRegionByName(label);
+                  if (id) setQuery("");
+                },
+                onCreate: async () => {
+                  const id = await createRegionByName(query);
+                  if (id) setQuery("");
+                },
+              }}
             />
             <table className="w-full">
               <thead>
@@ -440,7 +595,26 @@ const AddRegionPopup = () => {
                 ) : regions.length === 0 ? (
                   <EmptyRow colSpan={2}>No states yet</EmptyRow>
                 ) : visibleRegions.length === 0 ? (
-                  <EmptyRow colSpan={2}>No states match this search</EmptyRow>
+                  <EmptyRow colSpan={2}>
+                    {catalogMatches(query, stateOptions).length > 0 ? (
+                      <>No saved states match "{query.trim()}". Pick one from the suggestions.</>
+                    ) : (
+                      <>
+                        No states match "{query.trim()}".{" "}
+                        <button
+                          type="button"
+                          className="font-semibold text-[#6B5FCF] hover:underline disabled:opacity-60"
+                          disabled={savingRegion}
+                          onClick={async () => {
+                            const id = await createRegionByName(query);
+                            if (id) setQuery("");
+                          }}
+                        >
+                          Create "{query.trim()}"
+                        </button>
+                      </>
+                    )}
+                  </EmptyRow>
                 ) : (
                   visibleRegions.map((region, index) => (
                     <tr key={region._id} className="border-b border-[#f1f2f4] last:border-0 hover:bg-[#fafafa]">
@@ -457,32 +631,39 @@ const AddRegionPopup = () => {
             <div className="p-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
               <label className="block">
                 <span className="block text-xs font-medium text-gray-600 mb-1">State</span>
-                <select
-                  className={fieldClass}
+                <CreatableSelect
+                  noun="state"
+                  options={stateOptions}
+                  placeholder="Search or create a state"
                   value={selectedRegion}
-                  onChange={(e) => setSelectedRegion(e.target.value)}
-                >
-                  <option value="">Choose a state</option>
-                  {regions.map((region) => (
-                    <option key={region._id} value={region._id}>
-                      {region.name}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setSelectedRegion}
+                  onCreate={createRegionByName}
+                  busy={savingRegion}
+                />
               </label>
               <label className="block">
-                <span className="block text-xs font-medium text-gray-600 mb-1">District name</span>
-                <input
-                  value={provinceName}
-                  onChange={(e) => setProvinceName(e.target.value)}
-                  placeholder="Enter district name"
-                  className={fieldClass}
+                <span className="block text-xs font-medium text-gray-600 mb-1">Districts</span>
+                <CreatableSelect
+                  noun="district"
+                  multiple
+                  options={currentStateDistrictOptions}
+                  placeholder={selectedRegion ? "Select districts" : "Choose a state first"}
+                  selectedNames={selectedDistrictNames}
+                  onSelectedNamesChange={setSelectedDistrictNames}
+                  showPackageWhenEmpty={Boolean(selectedRegion)}
+                  disabled={!selectedRegion || savingProvince}
+                  busy={savingProvince}
                 />
               </label>
               <button
                 type="button"
-                onClick={handleSaveProvince}
-                disabled={savingProvince || !provinceName.trim() || !selectedRegion}
+                onClick={saveSelectedDistricts}
+                disabled={savingProvince || !selectedRegion || selectedDistrictNames.length === 0}
+                title={
+                  selectedDistrictNames.length > 0
+                    ? `Save ${selectedDistrictNames.length} district${selectedDistrictNames.length === 1 ? "" : "s"}`
+                    : "Select at least one district"
+                }
                 className={saveButtonClass}
               >
                 <Save className="w-4 h-4" />
@@ -498,6 +679,26 @@ const AddRegionPopup = () => {
               query={query}
               onQuery={setQuery}
               placeholder="Search districts"
+              create={{
+                noun: "district",
+                taken: Boolean(query.trim()) && Boolean(provinceIdByName(query, selectedRegion)),
+                busy: savingProvince,
+                blocked: selectedRegion ? undefined : "Choose a state first",
+                suggestions: selectedRegion
+                  ? catalogMatches(query, currentStateDistrictOptions).map((option) => ({
+                      label: option.label,
+                      added: option.source !== "package",
+                    }))
+                  : [],
+                onUseSuggestion: async (label: string) => {
+                  const id = await createProvinceByName(label, selectedRegion);
+                  if (id) setQuery("");
+                },
+                onCreate: async () => {
+                  const id = await createProvinceByName(query, selectedRegion);
+                  if (id) setQuery("");
+                },
+              }}
             />
             <table className="w-full">
               <thead>
@@ -515,17 +716,64 @@ const AddRegionPopup = () => {
                 ) : provinces.length === 0 ? (
                   <EmptyRow colSpan={3}>No districts in this state</EmptyRow>
                 ) : visibleProvinces.length === 0 ? (
-                  <EmptyRow colSpan={3}>No districts match this search</EmptyRow>
+                  <EmptyRow colSpan={3}>
+                    {catalogMatches(query, currentStateDistrictOptions).length > 0 ? (
+                      <>No saved districts match "{query.trim()}". Pick one from the suggestions.</>
+                    ) : (
+                      <>
+                        No districts match "{query.trim()}".{" "}
+                        <button
+                          type="button"
+                          className="font-semibold text-[#6B5FCF] hover:underline disabled:opacity-60"
+                          disabled={savingProvince || !selectedRegion}
+                          onClick={async () => {
+                            const id = await createProvinceByName(query, selectedRegion);
+                            if (id) setQuery("");
+                          }}
+                        >
+                          Create "{query.trim()}"
+                        </button>
+                      </>
+                    )}
+                  </EmptyRow>
                 ) : (
-                  visibleProvinces.map((province, index) => (
-                    <tr key={province._id} className="border-b border-[#f1f2f4] last:border-0 hover:bg-[#fafafa]">
-                      <td className="py-2.5 px-3 text-sm text-gray-500">{index + 1}</td>
-                      <td className="py-2.5 px-3 text-sm font-medium text-gray-900">{province.name}</td>
-                      <td className="py-2.5 px-3 text-sm text-gray-600">
-                        {province.region?.name || selectedRegionName}
-                      </td>
-                    </tr>
-                  ))
+                  <>
+                    {shownProvinces.map((province, index) => (
+                      <tr key={province._id} className="border-b border-[#f1f2f4] last:border-0 hover:bg-[#fafafa]">
+                        <td className="py-2.5 px-3 text-sm text-gray-500">{index + 1}</td>
+                        <td className="py-2.5 px-3 text-sm font-medium text-gray-900">{province.name}</td>
+                        <td className="py-2.5 px-3 text-sm text-gray-600">
+                          {province.region?.name || selectedRegionName}
+                        </td>
+                      </tr>
+                    ))}
+                    {moreDistricts > 0 && (
+                      <tr className="border-b border-[#f1f2f4]">
+                        <td colSpan={3} className="py-2.5 px-3">
+                          <button
+                            type="button"
+                            onClick={() => setDistrictListExpanded(true)}
+                            className="text-sm font-semibold text-[#6B5FCF] hover:underline"
+                          >
+                            +{moreDistricts} more
+                          </button>
+                        </td>
+                      </tr>
+                    )}
+                    {districtListExpanded && !q && visibleProvinces.length > 5 && (
+                      <tr>
+                        <td colSpan={3} className="py-2.5 px-3">
+                          <button
+                            type="button"
+                            onClick={() => setDistrictListExpanded(false)}
+                            className="text-sm font-semibold text-[#6B5FCF] hover:underline"
+                          >
+                            Show less
+                          </button>
+                        </td>
+                      </tr>
+                    )}
+                  </>
                 )}
               </tbody>
             </table>
@@ -535,19 +783,21 @@ const AddRegionPopup = () => {
             <div className="p-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
               <label className="block">
                 <span className="block text-xs font-medium text-gray-600 mb-1">District</span>
-                <select
-                  className={fieldClass}
+                <CreatableSelect
+                  noun="district"
+                  options={districtOptions}
+                  placeholder={loadingAllProvinces ? "Loading districts..." : "Search or create a district"}
                   value={selectedProvince}
-                  onChange={(e) => setSelectedProvince(e.target.value)}
+                  onChange={setSelectedProvince}
+                  onCreate={(name, parentId) => createProvinceByName(name, parentId || "")}
+                  parent={{
+                    noun: "state",
+                    options: stateOptions,
+                    onCreate: createRegionByName,
+                  }}
+                  busy={savingProvince || savingRegion}
                   disabled={loadingAllProvinces}
-                >
-                  <option value="">Choose a district</option>
-                  {allProvinces.map((province) => (
-                    <option key={province._id} value={province._id}>
-                      {province.name}
-                    </option>
-                  ))}
-                </select>
+                />
               </label>
               <label className="block">
                 <span className="block text-xs font-medium text-gray-600 mb-1">Block code</span>
@@ -858,23 +1108,104 @@ function ListToolbar({
   query,
   onQuery,
   placeholder,
+  create,
 }: {
   label: string;
   query: string;
   onQuery: (value: string) => void;
   placeholder: string;
+  create?: {
+    noun: string;
+    taken: boolean;
+    busy: boolean;
+    blocked?: string;
+    suggestions?: { label: string; added: boolean }[];
+    onUseSuggestion?: (label: string) => void;
+    onCreate: () => void;
+  };
 }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const typed = query.trim();
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    return () => document.removeEventListener("mousedown", onDoc);
+  }, [open]);
+
   return (
     <div className="flex items-center gap-3 px-3 py-2.5 border-b border-[#eef0f3]">
       <p className="text-xs font-medium text-gray-600 shrink-0">{label}</p>
-      <div className="relative ml-auto w-full max-w-xs">
+      <div className="relative ml-auto w-full max-w-xs" ref={rootRef}>
         <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 w-4 h-4" />
         <input
           value={query}
-          onChange={(e) => onQuery(e.target.value)}
+          onChange={(e) => {
+            onQuery(e.target.value);
+            setOpen(true);
+          }}
+          onFocus={() => setOpen(true)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") setOpen(false);
+            if (e.key !== "Enter" || !create || !typed || create.blocked || create.busy) return;
+            e.preventDefault();
+            const suggestion = create.suggestions?.[0];
+            if (suggestion) {
+              if (suggestion.added) onQuery(suggestion.label);
+              else create.onUseSuggestion?.(suggestion.label);
+              return;
+            }
+            if (!create.taken) create.onCreate();
+          }}
           placeholder={placeholder}
+          autoComplete="off"
           className="w-full h-9 pl-8 pr-3 text-sm border border-[#e6e8ee] rounded-[6px] outline-none focus:ring-2 focus:ring-[#6B5FCF]/25 focus:border-[#6B5FCF]"
         />
+        {open && create && typed && (
+          <div className="absolute z-40 left-0 right-0 top-full mt-1 bg-white border border-[#e6e8ee] rounded-[6px] shadow-lg overflow-hidden">
+            {create.blocked ? (
+              <p className="px-3 py-2 text-xs text-amber-700">{create.blocked}</p>
+            ) : (
+              <ul className="max-h-56 overflow-auto py-1">
+                {(create.suggestions || []).map((item) => (
+                  <li key={item.label}>
+                    <button
+                      type="button"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => (item.added ? onQuery(item.label) : create.onUseSuggestion?.(item.label))}
+                      disabled={create.busy}
+                      className="w-full px-3 py-2 text-left text-sm flex items-center gap-2 hover:bg-[#f4f2ff] disabled:opacity-60"
+                    >
+                      <span className="truncate text-gray-900">{item.label}</span>
+                      {item.added && <span className="ml-auto shrink-0 text-xs text-gray-400">Added</span>}
+                    </button>
+                  </li>
+                ))}
+                {(create.suggestions || []).length === 0 && create.taken && (
+                  <li className="px-3 py-2 text-xs text-amber-700">"{typed}" is already a {create.noun}</li>
+                )}
+                {(create.suggestions || []).length === 0 && !create.taken && (
+                  <li>
+                    <button
+                      type="button"
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => create.onCreate()}
+                      disabled={create.busy}
+                      className="w-full px-3 py-2 text-left text-sm font-medium text-[#6B5FCF] hover:bg-[#f4f2ff] flex items-center gap-2 disabled:opacity-60"
+                    >
+                      <Plus className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{create.busy ? "Creating..." : `Create ${create.noun} "${typed}"`}</span>
+                    </button>
+                  </li>
+                )}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

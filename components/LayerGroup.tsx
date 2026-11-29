@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import TitleCheckBox from "./TitleCheckBox";
+import { loadView, saveView } from "@/lib/viewState";
 
 interface Layer {
   id: string;
@@ -17,7 +18,19 @@ interface LayerGroupProps {
 
 export function LayerGroup({ title, layers, defaultExpanded = false }: LayerGroupProps) {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
+  const [ready, setReady] = useState(false);
   const [selectedLayers, setSelectedLayers] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    const saved = loadView().sidebar?.[title];
+    if (typeof saved === "boolean") setIsExpanded(saved);
+    setReady(true);
+  }, [title]);
+
+  useEffect(() => {
+    if (!ready) return;
+    saveView({ sidebar: { [title]: isExpanded } });
+  }, [ready, isExpanded, title]);
 
   const toggleLayer = (id: string) => {
     const newSelected = new Set(selectedLayers);

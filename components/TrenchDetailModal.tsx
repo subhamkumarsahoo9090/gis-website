@@ -6,6 +6,7 @@ import { TrenchDetailModalDetails } from "./TrenchDetailModalDetails";
 import { TrenchDetailModalEdit } from "./TrenchDetailModalEdit";
 import { showSuccessToast, showErrorToast, showLoadingToast, dismissToast } from "@/utils/toast";
 import { useAuth } from "@/context/contextProvider";
+import { refId } from "@/lib/refId";
 
 interface TrenchDetailModalProps {
   trench: any;
@@ -35,11 +36,11 @@ const {trenchUpdateFlag,setTrenchUpdateFlag}=useAuth();
 
   useEffect(() => {
     const fetchBlockInfo = async () => {
-      if (trench.blockcode) {
-        console.log('Calling API with blockcode:', trench.blockcode);
+      const blockId = refId(trench.blockcode);
+      if (blockId) {
         setIsLoadingBlock(true);
         try {
-          const response = await regionService.getAllInfoByBlockcode(trench.blockcode);
+          const response = await regionService.getAllInfoByBlockcode(blockId);
           setBlockInfo(response.data);
         } catch (error) {
           console.error('Error fetching block info:', error);
@@ -48,7 +49,6 @@ const {trenchUpdateFlag,setTrenchUpdateFlag}=useAuth();
           setIsLoadingBlock(false);
         }
       } else {
-        console.log('No blockcode found');
         setBlockInfo(null);
       }
     };

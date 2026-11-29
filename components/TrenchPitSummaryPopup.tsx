@@ -1,3 +1,5 @@
+import { formatWhen } from "@/utils/formatDate";
+
 interface TrenchPitSummaryPopupProps {
   pit: any;
   onMoreClick?: (pit: any) => void;
@@ -88,7 +90,7 @@ const TrenchPitSummaryPopup = ({ pit, onMoreClick }: TrenchPitSummaryPopupProps)
         <div className="flex items-center justify-between text-[10px] text-gray-600">
           <span>Created</span>
           <span>
-            {new Date(pit?.createdAt || Date.now()).toLocaleDateString()}
+            {formatWhen(pit?.createdAt || Date.now())}
           </span>
         </div>
       </div>

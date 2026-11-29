@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
+import { blockCodeText } from "@/lib/refId";
 
 interface Landmark {
   name?: string;
@@ -85,7 +86,6 @@ export function BlowingDetailModalDetails({
 
   return (
     <div className="space-y-6">
-      <StoredRecord data={blowingManhole} />
       {/* Specifications Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-xl border border-orange-200">
@@ -168,7 +168,7 @@ export function BlowingDetailModalDetails({
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
-                      Block Code: {blowingManhole.blockcode}
+                      Block Code: {blockCodeText(blowingManhole.blockcode) || "N/A"}
                     </div>
                   </div>
 
@@ -228,7 +228,7 @@ export function BlowingDetailModalDetails({
                     </div>
                   )}
                 </div>
-              ) : blowingManhole.blockcode ? (
+              ) : blockCodeText(blowingManhole.blockcode) ? (
                 <div className="bg-gradient-to-r from-yellow-50 to-orange-50 p-4 rounded-lg border border-yellow-200">
                   <div className="flex items-center gap-3">
                     <div className="flex-shrink-0">
@@ -239,7 +239,7 @@ export function BlowingDetailModalDetails({
                     <div>
                       <div className="font-semibold text-gray-800">Block Information Unavailable</div>
                       <div className="text-sm text-gray-600 mt-1">
-                        Block code <span className="font-mono font-semibold">{blowingManhole.blockcode}</span> found but details couldn't be loaded
+                        Block code <span className="font-mono font-semibold">{blockCodeText(blowingManhole.blockcode)}</span> found but details couldn't be loaded
                       </div>
                     </div>
                   </div>
@@ -489,6 +489,10 @@ export function BlowingDetailModalDetails({
 
       {/* Media Section */}
       <MediaGallery images={blowingManhole.images} videos={blowingManhole.videos} title={"Blowing manhole media"} />
+      <StoredRecord
+        data={blowingManhole}
+        exclude={["depth", "roadoffset", "chainageNumber", "centreLineDistance", "sizeOfManhole", "typeOfManhole", "latitude", "longitude", "blockcode", "roadside", "landmarks"]}
+      />
     </div>
   );
 }

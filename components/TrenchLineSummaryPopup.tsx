@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { downloadData, type DownloadFormat } from '../utils/trenchDownloadUtils';
+import { blockCodeText } from "@/lib/refId";
+import { formatWhen } from "@/utils/formatDate";
 
 interface TrenchLineSummaryPopupProps {
   trench: any;
@@ -26,7 +28,7 @@ const TrenchLineSummaryPopup = ({ trench, onMoreClick }: TrenchLineSummaryPopupP
 
     doc.setFontSize(10);
     doc.text(`Report ID: ${data._id?.slice(-8) || 'N/A'}`, 10, 20);
-    doc.text(`Generated: ${new Date().toLocaleString()}`, 10, 27);
+    doc.text(`Generated: ${formatWhen(new Date())}`, 10, 27);
 
     let y = 40;
 
@@ -194,9 +196,9 @@ const TrenchLineSummaryPopup = ({ trench, onMoreClick }: TrenchLineSummaryPopupP
               ? data.createdBy._id.slice(-8)
               : 'N/A',
       },
-      { label: 'Block Code', value: data.blockcode || 'N/A' },
-      { label: 'Created At', value: new Date(data.createdAt).toLocaleString() },
-      { label: 'Last Updated', value: new Date(data.updatedAt).toLocaleString() },
+      { label: 'Block Code', value: blockCodeText(data.blockcode) || 'N/A' },
+      { label: 'Created At', value: formatWhen(data.createdAt) },
+      { label: 'Last Updated', value: formatWhen(data.updatedAt) },
     ];
 
     metadata.forEach(info => {
@@ -415,7 +417,7 @@ const TrenchLineSummaryPopup = ({ trench, onMoreClick }: TrenchLineSummaryPopupP
         <div className="flex items-center justify-between text-xs text-gray-600">
           <span>Created</span>
           <span>
-            {new Date(trench?.createdAt || Date.now()).toLocaleDateString()}
+            {formatWhen(trench?.createdAt || Date.now())}
           </span>
         </div>
       </div>

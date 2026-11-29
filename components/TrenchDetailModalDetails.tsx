@@ -25,7 +25,6 @@ export function TrenchDetailModalDetails({
 }: TrenchDetailModalDetailsProps) {
   return (
     <div className="space-y-6">
-      <StoredRecord data={trench} />
       {/* Specifications Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-xl border border-orange-200">
@@ -229,6 +228,25 @@ export function TrenchDetailModalDetails({
       </div> */}
 
       <MediaGallery images={trench.images} videos={trench.videos} title="Trench media" />
+      <StoredRecord
+        data={trench}
+        exclude={[
+          "trenchHeight",
+          "trenchWidth",
+          "trenchLength",
+          "numberOfDucts",
+          "trenchType",
+          "trenchServiceType",
+          "strataType",
+          "ownershipType",
+          "pincode",
+          "startPit",
+          "endPit",
+          "isAcquire",
+          "acquireFrom",
+          "remarks",
+        ]}
+      />
 
       {/* Media Section */}
       {((trench.startPit?.images?.length > 0 || trench.startPit?.videos?.length > 0) || (trench.endPit?.images?.length > 0 || trench.endPit?.videos?.length > 0)) && (

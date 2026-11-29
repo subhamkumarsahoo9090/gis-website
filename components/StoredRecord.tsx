@@ -1,3 +1,5 @@
+import { formatWhen } from "@/utils/formatDate";
+
 const HIDDEN = new Set(["_id", "id", "__v", "password", "token", "refreshToken"]);
 const isObjectId = (value: unknown) => typeof value === "string" && /^[a-f0-9]{24}$/i.test(value);
 const MEDIA_KEYS = new Set(["images", "videos", "image"]);
@@ -88,13 +90,7 @@ function formatScalar(value: unknown): string {
     if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {
       const date = new Date(value);
       if (!Number.isNaN(date.getTime())) {
-        return date.toLocaleString("en-IN", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-          hour: "2-digit",
-          minute: "2-digit",
-        });
+        return formatWhen(date);
       }
     }
     return value;

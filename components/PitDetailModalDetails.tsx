@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Maximize2, Play } from "lucide-react";
 import { MediaItem, MediaLightbox } from "./MediaLightbox";
 import { StoredRecord } from "./StoredRecord";
+import { blockCodeText } from "@/lib/refId";
 
 interface Landmark {
   name?: string;
@@ -59,8 +60,8 @@ const SPEC_ITEMS: {
 
 function SectionTitle({ title }: { title: string }) {
   return (
-    <h3 className="flex items-center gap-2 font-bold text-lg text-gray-800">
-      <span className="w-1 h-5 rounded-full bg-gradient-to-b from-[#6B5FCF] to-sky-400" />
+    <h3 className="flex items-center gap-2 text-[13px] font-semibold text-gray-800">
+      <span className="w-1 h-4 rounded-full bg-gradient-to-b from-[#6B5FCF] to-sky-400" />
       {title}
     </h3>
   );
@@ -97,7 +98,7 @@ export function PitDetailModalDetails({
 
   const handleCopyBlockCode = async () => {
     try {
-      await navigator.clipboard.writeText(pit.blockcode);
+      await navigator.clipboard.writeText(blockCodeText(pit.blockcode));
       setBlockCodeCopied(true);
       setTimeout(() => setBlockCodeCopied(false), 1500);
     } catch {
@@ -159,15 +160,10 @@ export function PitDetailModalDetails({
   };
 
   return (
-    <div className="space-y-6">
-      <StoredRecord data={pit} />
-      {/* Specifications Grid */}
+    <div className="space-y-5">
       <div className="grid grid-cols-4 gap-2">
         {SPEC_ITEMS.map(({ label, getValue, icon, accent }) => (
-          <div
-            key={label}
-            className="group relative bg-white border border-[#e6e8ee] rounded-[6px] px-2.5 py-2.5 min-w-0 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
-          >
+          <div key={label} className="relative min-w-0 overflow-hidden rounded-[6px] border border-[#e6e8ee] bg-white px-2.5 py-2.5">
             <span className={`absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r ${accent.bar}`} />
             <div className="flex items-center gap-1.5">
               <span className={`shrink-0 w-6 h-6 rounded-[6px] flex items-center justify-center ${accent.icon}`}>
@@ -177,7 +173,7 @@ export function PitDetailModalDetails({
               </span>
               <p className="text-[11px] text-gray-500 truncate">{label}</p>
             </div>
-            <p className="text-base font-bold text-gray-900 truncate mt-1.5">{getValue(pit)}</p>
+            <p className="text-base font-semibold text-gray-900 truncate mt-1.5">{getValue(pit)}</p>
           </div>
         ))}
       </div>
@@ -188,21 +184,9 @@ export function PitDetailModalDetails({
           <SectionTitle title="Location Details" />
           <div className="space-y-3">
             <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">Coordinates</label>
-              <div className="relative overflow-hidden rounded-[6px] border border-[#e6e8ee] bg-[linear-gradient(135deg,#f5f3ff_0%,#eef2ff_50%,#f0f9ff_100%)] px-3 py-2.5">
-                <div
-                  className="absolute inset-0 opacity-40 pointer-events-none"
-                  style={{
-                    backgroundImage:
-                      "linear-gradient(#e0e7ff 1px, transparent 1px), linear-gradient(90deg, #e0e7ff 1px, transparent 1px)",
-                    backgroundSize: "16px 16px",
-                  }}
-                />
-                <div className="relative flex items-center gap-3">
-                  <span className="relative flex shrink-0 w-3 h-3">
-                    <span className="absolute inline-flex h-full w-full rounded-full bg-[#6B5FCF] opacity-60 animate-ping" />
-                    <span className="relative inline-flex w-3 h-3 rounded-full bg-[#6B5FCF] border-2 border-white" />
-                  </span>
+              <label className="block text-[12px] font-medium text-gray-500 mb-1">Coordinates</label>
+              <div className="rounded-[6px] border border-[#e6e8ee] bg-gradient-to-r from-[#f5f3ff] to-[#f0f9ff] px-3 py-2.5">
+                <div className="flex items-center gap-3">
                   <div className="flex-1 min-w-0 flex items-center gap-4 font-mono text-sm text-gray-800">
                     <span className="min-w-0 truncate"><span className="text-gray-500">Lat</span> {pit.latitude?.toFixed(6) || "N/A"}</span>
                     <span className="min-w-0 truncate"><span className="text-gray-500">Lng</span> {pit.longitude?.toFixed(6) || "N/A"}</span>
@@ -244,14 +228,7 @@ export function PitDetailModalDetails({
 
             {/* Enhanced Block Code UI */}
             <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">
-                <div className="flex items-center gap-2">
-                  <svg className="w-4 h-4 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-                  </svg>
-                  Block Information
-                </div>
-              </label>
+              <label className="block text-[12px] font-medium text-gray-500 mb-1">Block</label>
 
               {isLoadingBlock ? (
                 <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-[6px] border border-gray-200 animate-pulse">
@@ -263,16 +240,14 @@ export function PitDetailModalDetails({
                 </div>
               ) : blockInfo ? (
                 <div className="bg-white border border-[#e6e8ee] rounded-[6px] overflow-hidden">
-                  <div className="relative px-3 py-3 bg-gradient-to-r from-[#faf9ff] to-[#f5f7ff] border-b border-[#eef0f3] overflow-hidden">
-                    <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-[#6B5FCF]/5" />
-                    <div className="absolute right-10 -bottom-8 w-16 h-16 rounded-full bg-[#6B5FCF]/5" />
-                    <p className="relative text-[10px] uppercase tracking-wider text-[#6B5FCF] font-semibold">Assigned Block</p>
-                    <p className="relative text-base font-bold text-gray-900 mt-0.5 truncate">{blockInfo.block?.name || "N/A"}</p>
-                    <div className="relative mt-2 flex items-center gap-2">
+                  <div className="px-3 py-3 border-b border-[#eef0f3] bg-gradient-to-r from-[#faf9ff] to-[#f5f7ff]">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B5FCF]">Assigned block</p>
+                    <p className="text-base font-semibold text-gray-900 mt-0.5 truncate">{blockInfo.block?.name || "N/A"}</p>
+                    <div className="mt-2 flex items-center gap-2">
                       <span className="min-w-0 truncate px-2 py-0.5 rounded-[6px] bg-white border border-[#e6e8ee] font-mono text-[11px] text-gray-700">
-                        {pit.blockcode || "N/A"}
+                        {blockCodeText(pit.blockcode) || "N/A"}
                       </span>
-                      {pit.blockcode && (
+                      {blockCodeText(pit.blockcode) && (
                         <button
                           type="button"
                           onClick={handleCopyBlockCode}
@@ -306,7 +281,7 @@ export function PitDetailModalDetails({
                     </div>
                   )}
                 </div>
-              ) : pit.blockcode ? (
+              ) : blockCodeText(pit.blockcode) ? (
                 <div className="bg-gradient-to-r from-yellow-50 to-orange-50 p-4 rounded-[6px] border border-yellow-200">
                   <div className="flex items-center gap-3">
                     <div className="flex-shrink-0">
@@ -317,7 +292,7 @@ export function PitDetailModalDetails({
                     <div>
                       <div className="font-semibold text-gray-800">Block Information Unavailable</div>
                       <div className="text-sm text-gray-600 mt-1">
-                        Block code <span className="font-mono font-semibold">{pit.blockcode}</span> found but details couldn't be loaded
+                        Block code <span className="font-mono font-semibold">{blockCodeText(pit.blockcode)}</span> found but details couldn't be loaded
                       </div>
                     </div>
                   </div>
@@ -346,50 +321,26 @@ export function PitDetailModalDetails({
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
               {[
-                {
-                  name: "Man Hole",
-                  description: "Access point for maintenance",
-                  active: !!pit.isManHole,
-                  icon: "M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4",
-                },
-                {
-                  name: "Coupler",
-                  description: "Connection point for cables",
-                  active: !!pit.isCoupler,
-                  icon: "M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1",
-                },
+                { name: "Manhole", active: !!pit.isManHole, icon: "M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" },
+                { name: "Coupler", active: !!pit.isCoupler, icon: "M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" },
               ].map((feature) => (
                 <div
                   key={feature.name}
-                  className={`min-w-0 p-3 rounded-[6px] border transition-all duration-200 hover:shadow-md ${
-                    feature.active
-                      ? "bg-gradient-to-br from-emerald-50 to-white border-emerald-200"
-                      : "bg-white border-[#e6e8ee]"
+                  className={`flex items-center justify-between gap-2 rounded-[6px] border px-3 py-2.5 ${
+                    feature.active ? "border-emerald-200 bg-emerald-50" : "border-[#e6e8ee] bg-white"
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`shrink-0 w-7 h-7 rounded-[6px] flex items-center justify-center ${
-                          feature.active ? "bg-emerald-500 text-white" : "bg-gray-100 text-gray-400"
-                        }`}
-                      >
-                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={feature.icon} />
-                        </svg>
-                      </span>
-                      <span className="text-sm font-semibold text-gray-800 truncate">{feature.name}</span>
-                    </div>
-                    <span
-                      className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[11px] font-semibold ${
-                        feature.active ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"
-                      }`}
-                    >
-                      <span className={`w-1.5 h-1.5 rounded-full ${feature.active ? "bg-emerald-500" : "bg-gray-400"}`} />
-                      {feature.active ? "Active" : "Inactive"}
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className={`shrink-0 w-7 h-7 rounded-[6px] flex items-center justify-center ${feature.active ? "bg-emerald-500 text-white" : "bg-gray-100 text-gray-400"}`}>
+                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={feature.icon} />
+                      </svg>
                     </span>
+                    <span className="text-sm font-medium text-gray-800 truncate">{feature.name}</span>
                   </div>
-                  <p className="text-[11px] text-gray-500 mt-2">{feature.description}</p>
+                  <span className={`shrink-0 px-2 py-0.5 rounded-[6px] text-[11px] font-semibold ${feature.active ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>
+                    {feature.active ? "Yes" : "No"}
+                  </span>
                 </div>
               ))}
             </div>
@@ -630,7 +581,7 @@ export function PitDetailModalDetails({
                 </svg>
                 Images ({pit.images.length})
               </h3>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="flex flex-wrap gap-2">
                 {pit.images.map((img: string, idx: number) => (
                   <button
                     key={idx}
@@ -640,12 +591,12 @@ export function PitDetailModalDetails({
                       setViewerIndex(idx);
                     }}
                     title="Click to view"
-                    className="group relative aspect-square rounded-[6px] overflow-hidden border border-gray-200 hover:border-[#6B5FCF] transition-colors"
+                    className="group relative h-32 w-32 shrink-0 rounded-[6px] overflow-hidden border border-gray-200 bg-slate-50 hover:border-[#6B5FCF] transition-colors"
                   >
                     <img
                       src={img}
                       alt={`Pit image ${idx + 1}`}
-                      className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
                       onError={(e) => {
                         e.currentTarget.src = 'https://via.placeholder.com/100?text=Image';
                       }}
@@ -693,6 +644,23 @@ export function PitDetailModalDetails({
           )}
         </div>
       )}
+
+      <StoredRecord
+        data={pit}
+        exclude={[
+          "name",
+          "depth",
+          "roadoffset",
+          "chainageNumber",
+          "roadside",
+          "latitude",
+          "longitude",
+          "blockcode",
+          "isManHole",
+          "isCoupler",
+          "landmarks",
+        ]}
+      />
 
       <MediaLightbox
         items={mediaItems}

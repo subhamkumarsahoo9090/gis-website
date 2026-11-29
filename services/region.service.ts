@@ -33,6 +33,18 @@ interface CreateProvincePayload {
   regionId: string;
 }
 
+interface CreateProvincesPayload {
+  names: string[];
+  regionId: string;
+}
+
+interface CreateProvincesResponse {
+  success: boolean;
+  count: number;
+  data: Province[];
+  skipped: string[];
+}
+
 interface CreateBlockPayload {
   code: string;
   provinceId: string;
@@ -117,6 +129,10 @@ class RegionService {
   createProvince(payload: CreateProvincePayload) {
     console.log("RegionService.createProvince called with payload:", payload);
     return api.post<Province>(API_ROUTES.PROVINCE, payload);
+  }
+
+  createProvinces(payload: CreateProvincesPayload) {
+    return api.post<CreateProvincesResponse>(API_ROUTES.PROVINCES, payload);
   }
 
   getProvincesByRegion(regionId: string) {

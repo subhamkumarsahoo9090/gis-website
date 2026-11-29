@@ -26,7 +26,6 @@ export function CouplerDetailModalDetails({
 }: CouplerDetailModalDetailsProps) {
   return (
     <div className="space-y-6">
-      <StoredRecord data={coupler} />
       {/* Specifications Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-gradient-to-br from-amber-50 to-amber-100 p-4 rounded-xl border border-amber-200">
@@ -178,6 +177,10 @@ export function CouplerDetailModalDetails({
 
       {/* Media Section */}
       <MediaGallery images={coupler.images} videos={coupler.videos} title={"Coupler media"} />
+      <StoredRecord
+        data={coupler}
+        exclude={["depth", "centerLineDistance", "makeAndSize", "roadside", "couplerType", "nearestLandmark", "pit"]}
+      />
     </div>
   );
 }

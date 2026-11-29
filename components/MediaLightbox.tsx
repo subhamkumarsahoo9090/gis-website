@@ -150,7 +150,7 @@ export function MediaLightbox({ items, index, onIndexChange, title }: MediaLight
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[2500] flex items-center justify-center p-6 bg-slate-900/55 backdrop-blur-[4px] media-lightbox-backdrop"
+      className="fixed inset-0 z-[2500] flex items-center justify-center p-6 bg-slate-900/55 media-lightbox-backdrop"
       onClick={() => onIndexChange(null)}
       role="dialog"
       aria-modal="true"

@@ -25,7 +25,6 @@ export function ManholeDetailModalDetails({
 }: ManholeDetailModalDetailsProps) {
   return (
     <div className="space-y-6">
-      <StoredRecord data={manhole} />
       {/* Specifications Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-xl border border-purple-200">
@@ -162,6 +161,10 @@ export function ManholeDetailModalDetails({
 
       {/* Media Section */}
       <MediaGallery images={manhole.images} videos={manhole.videos} title={"Manhole media"} />
+      <StoredRecord
+        data={manhole}
+        exclude={["depth", "centreLineDistance", "sizeOfManhole", "roadside", "typeOfManhole", "typeOfPit", "nearestLandmark", "pit"]}
+      />
     </div>
   );
 }

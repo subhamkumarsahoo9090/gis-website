@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import { formatWhen } from '@/utils/formatDate';
 import {
   ChevronLeft,
   ChevronRight,
@@ -43,7 +44,7 @@ const generateMockData = () =>
     available: i % 5 === 0 ? 'Down' : 'Up',
     make_model: i % 2 === 0 ? 'Cisco 2960' : 'Nokia 7360',
     available_port: 6,
-    created_on: new Date(2023, 11, i + 1).toLocaleDateString(),
+    created_on: formatWhen(new Date(2023, 11, i + 1)),
   }));
 
 /* ----------------------------------

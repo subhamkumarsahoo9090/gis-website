@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Image as ImageIcon, Video } from "lucide-react";
 import { PitSummaryPopup } from "./PitSummaryPopup";
+import { formatWhen } from "@/utils/formatDate";
 
 interface StackedPitsPopupProps {
   pits: any[];
@@ -51,7 +52,7 @@ export function StackedPitsPopup({ pits, onMoreClick }: StackedPitsPopupProps) {
               <span className="flex-1 min-w-0">
                 <span className="block text-xs font-medium text-gray-900 truncate">{pit.name || "Unnamed pit"}</span>
                 <span className="block text-[10px] text-gray-400">
-                  {pit.createdAt ? new Date(pit.createdAt).toLocaleDateString() : ""}
+                  {pit.createdAt ? formatWhen(pit.createdAt) : ""}
                 </span>
               </span>
               <span

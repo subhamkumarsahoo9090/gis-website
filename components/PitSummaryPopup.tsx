@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { downloadData as downloadUtil } from '@/utils/downloadUtils';
+import { formatWhen } from '@/utils/formatDate';
 
 interface PitSummaryPopupProps {
   pit: any;
@@ -117,7 +118,7 @@ export function PitSummaryPopup({ pit, onMoreClick, caption }: PitSummaryPopupPr
       // Add subtitle
       doc.setFontSize(12);
       doc.text(`ID: ${data._id}`, 10, 20);
-      doc.text(`Generated: ${new Date().toLocaleString()}`, 10, 27);
+      doc.text(`Generated: ${formatWhen(new Date())}`, 10, 27);
       
       // Add data
       let y = 40;
@@ -185,7 +186,7 @@ export function PitSummaryPopup({ pit, onMoreClick, caption }: PitSummaryPopupPr
   ];
   if (pit.images?.length > 0) rows.push(["Images", String(pit.images.length)]);
   if (pit.videos?.length > 0) rows.push(["Videos", String(pit.videos.length)]);
-  rows.push(["Updated", new Date(pit.updatedAt || Date.now()).toLocaleDateString()]);
+  rows.push(["Updated", formatWhen(pit.updatedAt || Date.now())]);
 
   return (
     <div className="w-[250px] bg-white text-left [&_p]:m-0">

@@ -11,7 +11,6 @@ export function OfcDetailModalDetails({
 }: OfcDetailModalDetailsProps) {
   return (
     <div className="space-y-6">
-      <StoredRecord data={ofc} />
       {/* Specifications Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-xl border border-blue-200">
@@ -129,6 +128,10 @@ export function OfcDetailModalDetails({
       </div>
 
       <MediaGallery images={ofc.images} videos={ofc.videos} title="OFC media" />
+      <StoredRecord
+        data={ofc}
+        exclude={["makeAndSize", "typeOfOFC", "lengthOfOfcUsed", "drumId", "startManholePit", "endManholePit", "startReading", "endReading", "readingUsed"]}
+      />
 
       {/* Media Section */}
       {((ofc.startManholePit?.images?.length > 0 || ofc.startManholePit?.videos?.length > 0) || (ofc.endManholePit?.images?.length > 0 || ofc.endManholePit?.videos?.length > 0)) && (

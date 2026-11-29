@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { downloadData as downloadUtil } from '@/utils/downloadUtils';
+import { formatWhen } from '@/utils/formatDate';
 
 interface BlowingSummaryPopupProps {
   blowingManhole: any;
@@ -116,7 +117,7 @@ export function BlowingSummaryPopup({ blowingManhole, onMoreClick }: BlowingSumm
       // Add subtitle
       doc.setFontSize(12);
       doc.text(`ID: ${data._id}`, 10, 20);
-      doc.text(`Generated: ${new Date().toLocaleString()}`, 10, 27);
+      doc.text(`Generated: ${formatWhen(new Date())}`, 10, 27);
       
       // Add data
       let y = 40;
@@ -339,7 +340,7 @@ export function BlowingSummaryPopup({ blowingManhole, onMoreClick }: BlowingSumm
             </svg>
             <span>Updated</span>
           </div>
-          <span>{new Date(blowingManhole.updatedAt || Date.now()).toLocaleDateString()}</span>
+          <span>{formatWhen(blowingManhole.updatedAt || Date.now())}</span>
         </div>
       </div>
     </div>

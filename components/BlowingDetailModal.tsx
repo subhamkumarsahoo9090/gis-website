@@ -6,6 +6,7 @@ import { BlowingDetailModalDetails } from "./BlowingDetailModalDetails";
 import { BlowingDetailModalEdit } from "./BlowingDetailModalEdit";
 import { showSuccessToast, showErrorToast, showLoadingToast, dismissToast } from "@/utils/toast";
 import { useAuth } from "@/context/contextProvider";
+import { blockCodeText, refId } from "@/lib/refId";
 
 interface BlowingDetailModalProps {
   blowingManhole: any;
@@ -31,11 +32,11 @@ export function BlowingDetailModal({ blowingManhole, isOpen, onClose, onSave }: 
 
   useEffect(() => {
     const fetchBlockInfo = async () => {
-      if (blowingManhole.blockcode) {
-        console.log('Calling API with blockcode:', blowingManhole.blockcode);
+      const blockId = refId(blowingManhole.blockcode);
+      if (blockId) {
         setIsLoadingBlock(true);
         try {
-          const response = await regionService.getAllInfoByBlockcode(blowingManhole.blockcode);
+          const response = await regionService.getAllInfoByBlockcode(blockId);
           setBlockInfo(response.data);
         } catch (error) {
           console.error('Error fetching block info:', error);
@@ -44,7 +45,6 @@ export function BlowingDetailModal({ blowingManhole, isOpen, onClose, onSave }: 
           setIsLoadingBlock(false);
         }
       } else {
-        console.log('No blockcode found');
         setBlockInfo(null);
       }
     };
@@ -82,7 +82,7 @@ export function BlowingDetailModal({ blowingManhole, isOpen, onClose, onSave }: 
       formData.append('roadoffset', editedBlowingManhole.roadoffset.toString());
       formData.append('latitude', editedBlowingManhole.latitude.toString());
       formData.append('longitude', editedBlowingManhole.longitude.toString());
-      formData.append('blockcode', editedBlowingManhole.blockcode);
+      formData.append('blockcode', refId(editedBlowingManhole.blockcode));
       formData.append('chainageNumber', editedBlowingManhole.chainageNumber.toString());
       formData.append('centreLineDistance', editedBlowingManhole.centreLineDistance.toString());
       formData.append('sizeOfManhole', editedBlowingManhole.sizeOfManhole);
@@ -156,7 +156,7 @@ export function BlowingDetailModal({ blowingManhole, isOpen, onClose, onSave }: 
       formData.append('roadoffset', blowingManhole.roadoffset.toString());
       formData.append('latitude', blowingManhole.latitude.toString());
       formData.append('longitude', blowingManhole.longitude.toString());
-      formData.append('blockcode', blowingManhole.blockcode);
+      formData.append('blockcode', refId(blowingManhole.blockcode));
       formData.append('chainageNumber', blowingManhole.chainageNumber.toString());
       formData.append('centreLineDistance', blowingManhole.centreLineDistance.toString());
       formData.append('sizeOfManhole', blowingManhole.sizeOfManhole);
@@ -232,7 +232,7 @@ export function BlowingDetailModal({ blowingManhole, isOpen, onClose, onSave }: 
       formData.append('roadoffset', blowingManhole.roadoffset.toString());
       formData.append('latitude', blowingManhole.latitude.toString());
       formData.append('longitude', blowingManhole.longitude.toString());
-      formData.append('blockcode', blowingManhole.blockcode);
+      formData.append('blockcode', refId(blowingManhole.blockcode));
       formData.append('chainageNumber', blowingManhole.chainageNumber.toString());
       formData.append('centreLineDistance', blowingManhole.centreLineDistance.toString());
       formData.append('sizeOfManhole', blowingManhole.sizeOfManhole);
@@ -271,7 +271,7 @@ export function BlowingDetailModal({ blowingManhole, isOpen, onClose, onSave }: 
                 {isEditing ? `Edit: ${blowingManhole.name}` : blowingManhole.name}
               </h2>
               <p className="text-orange-100 opacity-90">
-                Blowing Manhole ID: {blowingManhole._id?.slice(-8) || 'N/A'} • Block: {blowingManhole.blockcode || 'N/A'}
+                Blowing Manhole ID: {blowingManhole._id?.slice(-8) || 'N/A'} • Block: {blockCodeText(blowingManhole.blockcode) || 'N/A'}
               </p>
             </div>
             <button

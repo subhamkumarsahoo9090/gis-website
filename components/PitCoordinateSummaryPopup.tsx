@@ -1,5 +1,7 @@
 'use client';
 
+import { formatWhen } from "@/utils/formatDate";
+
 interface PitCoordinateSummaryPopupProps {
   pitCoordinate: any;
   onMoreClick: (pitCoordinate: any) => void;
@@ -118,7 +120,7 @@ export function PitCoordinateSummaryPopup({
                 <p className="text-xs text-gray-500">Created</p>
               </div>
               <span className="text-xs text-gray-500">
-                {new Date(pitCoordinate.createdAt).toLocaleDateString()}
+                {formatWhen(pitCoordinate.createdAt)}
               </span>
             </div>
           </div>
@@ -145,7 +147,7 @@ export function PitCoordinateSummaryPopup({
             </svg>
             <span>Updated</span>
           </div>
-          <span>{new Date(pitCoordinate.updatedAt || Date.now()).toLocaleDateString()}</span>
+          <span>{formatWhen(pitCoordinate.updatedAt || Date.now())}</span>
         </div>
       </div>
     </div>

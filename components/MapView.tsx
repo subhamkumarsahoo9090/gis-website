@@ -1,12 +1,13 @@
 "use client";
 
 import { MapContainer, TileLayer, Marker, Popup, useMapEvents, Circle, useMap, Polyline, LayersControl } from "react-leaflet";
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { CoordinateDisplay } from "./CoordinateDisplay";
 import { Toolbar } from "./Toolbar";
 import { useAuth } from "@/context/contextProvider";
+import { loadView, saveView } from "@/lib/viewState";
 import { PitSummaryPopup } from "./PitSummaryPopup";
 import { StackedPitsPopup } from "./StackedPitsPopup";
 import { RackSummaryPopup } from "./RackSummaryPopup";
@@ -110,12 +111,76 @@ interface MapEventsProps {
   onCoordinateChange: (lat: number, lng: number, zoom: number) => void;
 }
 
+function remember(kind: string, id: string) {
+  return {
+    eventHandlers: {
+      add: (event: L.LeafletEvent) => {
+        const target = event.target as L.Layer & { options: Record<string, unknown> };
+        target.options.gisKind = kind;
+        target.options.gisId = id;
+      },
+    },
+  };
+}
+
+function PopupMemory() {
+  const map = useMap();
+  useEffect(() => {
+    let opened = false;
+    const openSaved = () => {
+      if (opened) return;
+      const saved = loadView().popup;
+      if (!saved) return;
+      map.eachLayer((layer) => {
+        const marker = layer as L.Layer & { options?: { gisKind?: string; gisId?: string }; openPopup?: () => void };
+        if (marker.options?.gisKind === saved.kind && marker.options?.gisId === saved.id && marker.openPopup) {
+          opened = true;
+          marker.openPopup();
+        }
+      });
+    };
+    const sourceOf = (event: L.PopupEvent) =>
+      (event.popup as L.Popup & { _source?: { options?: { gisKind?: string; gisId?: string } } })._source;
+    const onOpen = (event: L.PopupEvent) => {
+      const source = sourceOf(event);
+      if (source?.options?.gisKind && source.options.gisId) {
+        saveView({ popup: { kind: source.options.gisKind, id: source.options.gisId } });
+      }
+    };
+    const onClose = (event: L.PopupEvent) => {
+      const source = sourceOf(event);
+      const saved = loadView().popup;
+      if (!saved || source?.options?.gisId !== saved.id || source?.options?.gisKind !== saved.kind) return;
+      opened = false;
+      if (source && map.hasLayer(source as unknown as L.Layer)) saveView({ popup: null });
+    };
+    map.on("popupopen", onOpen);
+    map.on("popupclose", onClose);
+    map.on("layeradd", openSaved);
+    openSaved();
+    return () => {
+      map.off("popupopen", onOpen);
+      map.off("popupclose", onClose);
+      map.off("layeradd", openSaved);
+    };
+  }, [map]);
+  return null;
+}
+
 function MapEvents({ onCoordinateChange }: MapEventsProps) {
   const map = useMapEvents({
     moveend: () => {
+      const size = map.getSize();
+      if (size.x < 80 || size.y < 80) return;
       const center = map.getCenter();
       const zoom = map.getZoom();
       onCoordinateChange(center.lat, center.lng, zoom);
+    },
+    baselayerchange: (event) => {
+      const name = event.name;
+      const layer = name === "Satellite" ? "satellite" : name === "Terrain" ? "terrain" : "default";
+      const current = loadView().map;
+      if (current) saveView({ map: { ...current, layer } });
     },
   });
 
@@ -221,6 +286,10 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
   const [isLoadingLocation, setIsLoadingLocation] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
+  const mapStart = useRef<{ center: [number, number]; zoom: number }>({
+    center: DEFAULT_CENTER,
+    zoom: DEFAULT_ZOOM,
+  });
   const [centerTo, setCenterTo] = useState<[number, number] | null>(null);
   const [isZooming, setIsZooming] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(DEFAULT_ZOOM);
@@ -271,6 +340,20 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
   }), []);
 
   useEffect(() => {
+    const saved = loadView().map;
+    if (
+      saved &&
+      Number.isFinite(saved.lat) &&
+      Number.isFinite(saved.lng) &&
+      Number.isFinite(saved.zoom)
+    ) {
+      mapStart.current = { center: [saved.lat, saved.lng], zoom: saved.zoom };
+      setZoomLevel(saved.zoom);
+      setCoordinates({ lat: saved.lat, lng: saved.lng, zoom: saved.zoom });
+      if (saved.layer === "satellite" || saved.layer === "terrain" || saved.layer === "default") {
+        setActiveLayer(saved.layer);
+      }
+    }
     setMounted(true);
 
     // Check if we've already shown the permission prompt in this session
@@ -465,6 +548,8 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
 
   const handleCoordinateChange = (lat: number, lng: number, zoom: number) => {
     setCoordinates({ lat, lng, zoom });
+    const layer = loadView().map?.layer || "default";
+    saveView({ map: { lat, lng, zoom, layer } });
   };
 
   if (!mounted) {
@@ -633,14 +718,18 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
       )}
 
       <MapContainer
-        center={DEFAULT_CENTER}
-        zoom={DEFAULT_ZOOM}
+        center={mapStart.current.center}
+        zoom={mapStart.current.zoom}
         minZoom={1}
         maxZoom={28}
         className="h-full w-full z-0"
         scrollWheelZoom={true}
         zoomControl={true}
         attributionControl={true}
+        zoomAnimation={false}
+        fadeAnimation={false}
+        markerZoomAnimation={false}
+        transform3DLimit={262144}
       >
         <LayersControl position="topright">
           <LayersControl.BaseLayer checked={activeLayer === 'default'} name="Default">
@@ -669,6 +758,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
           </LayersControl.BaseLayer>
         </LayersControl>
         <MapEvents onCoordinateChange={handleCoordinateChange} />
+        <PopupMemory />
         <CenterMap center={centerTo} zoom={zoomLevel} />
         <AreaFocusLayer />
 
@@ -714,6 +804,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
             key={group[0]._id}
             position={[group[0].latitude, group[0].longitude]}
             icon={group.length > 1 ? stackedIcon(iconUrls.pit, group.length) : markerIcons.pit}
+            {...remember("pit", group[0]._id)}
           >
             <Popup maxWidth={320}>
               {group.length > 1 ? (
@@ -727,33 +818,33 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         {layers.Rack && rackData
           .filter((rack) => Number.isFinite(rack.latitude) && Number.isFinite(rack.longitude))
           .map((rack) => (
-            <Marker key={rack._id} position={[rack.latitude, rack.longitude]} icon={markerIcons.rack}>
+            <Marker key={rack._id} position={[rack.latitude, rack.longitude]} icon={markerIcons.rack} {...remember("rack", rack._id)}>
               <Popup maxWidth={320}>
                 <RackSummaryPopup rack={rack} onMoreClick={setSelectedRack} />
               </Popup>
             </Marker>
           ))}
 
-        {layers.Pole && <PointMarkers items={poleData} icon={markerIcons.pole} popup={(item) => assetPopup("pole", item)} />}
-        {layers.Span && <SpanLines spans={spanData} popup={(item) => assetPopup("span", item)} />}
-        {layers.FDP && <PointMarkers items={fdpaData} icon={markerIcons.fdpa} popup={(item) => assetPopup("fdpa", item)} />}
+        {layers.Pole && <PointMarkers kind="pole" items={poleData} icon={markerIcons.pole} popup={(item) => assetPopup("pole", item)} />}
+        {layers.Span && <SpanLines kind="span" spans={spanData} popup={(item) => assetPopup("span", item)} />}
+        {layers.FDP && <PointMarkers kind="fdpa" items={fdpaData} icon={markerIcons.fdpa} popup={(item) => assetPopup("fdpa", item)} />}
         {layers["Route Indicator"] && (
-          <PointMarkers items={networkAssets.filter((asset) => asset.assetType === "Route Indicator")} icon={markerIcons.routeIndicator} popup={(item) => assetPopup("asset", item)} />
+          <PointMarkers kind="route-indicator" items={networkAssets.filter((asset) => asset.assetType === "Route Indicator")} icon={markerIcons.routeIndicator} popup={(item) => assetPopup("asset", item)} />
         )}
         {layers.Splitter && (
-          <PointMarkers items={networkAssets.filter((asset) => asset.assetType === "Splitter")} icon={markerIcons.splitter} popup={(item) => assetPopup("asset", item)} />
+          <PointMarkers kind="splitter" items={networkAssets.filter((asset) => asset.assetType === "Splitter")} icon={markerIcons.splitter} popup={(item) => assetPopup("asset", item)} />
         )}
         {layers.FDP && (
-          <PointMarkers items={networkAssets.filter((asset) => asset.assetType === "FDP")} icon={markerIcons.fdp} popup={(item) => assetPopup("asset", item)} />
+          <PointMarkers kind="fdp" items={networkAssets.filter((asset) => asset.assetType === "FDP")} icon={markerIcons.fdp} popup={(item) => assetPopup("asset", item)} />
         )}
         {layers.CPE && (
-          <PointMarkers items={networkAssets.filter((asset) => asset.assetType === "CPE")} icon={markerIcons.cpe} popup={(item) => assetPopup("asset", item)} />
+          <PointMarkers kind="cpe" items={networkAssets.filter((asset) => asset.assetType === "CPE")} icon={markerIcons.cpe} popup={(item) => assetPopup("asset", item)} />
         )}
         {layers.FPOI && (
-          <PointMarkers items={networkAssets.filter((asset) => asset.assetType === "FPOI")} icon={markerIcons.fpoi} popup={(item) => assetPopup("asset", item)} />
+          <PointMarkers kind="fpoi" items={networkAssets.filter((asset) => asset.assetType === "FPOI")} icon={markerIcons.fpoi} popup={(item) => assetPopup("asset", item)} />
         )}
         {layers["Depth Point"] && (
-          <PointMarkers items={pitCoordinate} icon={markerIcons.depthPoint} popup={(item) => assetPopup("depthPoint", item)} />
+          <PointMarkers kind="depth-point" items={pitCoordinate} icon={markerIcons.depthPoint} popup={(item) => assetPopup("depthPoint", item)} />
         )}
         {landbaseData.map((item) => {
           const layerId = landbaseLayerId(item.layerName);
@@ -765,6 +856,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
               key={item._id}
               position={[item.latitude, item.longitude]}
               icon={iconUrls[layerId] ? backendIcon(iconUrls[layerId]) : letterIcon("L", "#6B5FCF", "rgba(107, 95, 207, 0.6)")}
+              {...remember("landbase", item._id)}
             >
               <Popup maxWidth={320}>{assetPopup("landbase", item)}</Popup>
             </Marker>
@@ -777,6 +869,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
             key={manhole._id}
             position={[manhole.pit.latitude, manhole.pit.longitude]}
             icon={markerIcons.manhole}
+            {...remember("manhole", manhole._id)}
           >
             <Popup maxWidth={320}>
               <ManholeSummaryPopup manhole={manhole} onMoreClick={handleManholeMoreClick} />
@@ -811,6 +904,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
               <Marker
                 position={[ofc.startManholePit.latitude, ofc.startManholePit.longitude]}
                 icon={markerIcons.ofcStart}
+                {...remember("ofc-start", ofc._id)}
               >
                 <Popup maxWidth={320}>
                   <div className="text-sm">
@@ -827,6 +921,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
               <Marker
                 position={[ofc.endManholePit.latitude, ofc.endManholePit.longitude]}
                 icon={markerIcons.ofcEnd}
+                {...remember("ofc-end", ofc._id)}
               >
                 <Popup maxWidth={320}>
                   <div className="text-sm">
@@ -869,6 +964,11 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                   dashArray: '10, 5'
                 }}
                 eventHandlers={{
+                  add: (event) => {
+                    const target = event.target as L.Layer & { options: Record<string, unknown> };
+                    target.options.gisKind = "trench";
+                    target.options.gisId = trench._id;
+                  },
                   click: () => {
                     setSelectedTrenchId(selectedTrenchId === trench._id ? null : trench._id);
                   }
@@ -883,6 +983,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
               <Marker
                 position={[trench.startPit.latitude, trench.startPit.longitude]}
                 icon={markerIcons.trenchStart}
+                {...remember("trench-start", trench._id)}
               >
                 <Popup maxWidth={320}>
                   <PitSummaryPopup
@@ -896,6 +997,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
               <Marker
                 position={[trench.endPit.latitude, trench.endPit.longitude]}
                 icon={markerIcons.trenchEnd}
+                {...remember("trench-end", trench._id)}
               >
                 <Popup maxWidth={320}>
                   <PitSummaryPopup
@@ -936,6 +1038,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
             key={coupler._id}
             position={[coupler.pit.latitude, coupler.pit.longitude]}
             icon={markerIcons.coupler}
+            {...remember("coupler", coupler._id)}
           >
             <Popup maxWidth={320}>
               <CouplerSummaryPopup coupler={coupler} onMoreClick={handleCouplerMoreClick} />
@@ -949,6 +1052,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
             key={blowingManhole._id}
             position={[blowingManhole.latitude, blowingManhole.longitude]}
             icon={markerIcons.blowingManhole}
+            {...remember("blowing", blowingManhole._id)}
           >
             <Popup maxWidth={320}>
               <BlowingSummaryPopup blowingManhole={blowingManhole} onMoreClick={handleBlowingManholeMoreClick} />

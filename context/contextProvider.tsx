@@ -1,6 +1,7 @@
 "use client";
 
-import React, { createContext, useContext, useState, ReactNode, Dispatch, SetStateAction } from "react";
+import React, { createContext, useContext, useEffect, useState, ReactNode, Dispatch, SetStateAction } from "react";
+import { isSavedMapFocus, loadView, saveView } from "@/lib/viewState";
 
 export interface MapFocus {
   id: string;
@@ -9,6 +10,8 @@ export interface MapFocus {
   geojson: any | null;
   showBoundary: boolean;
   requestedAt: number;
+  /** Set only when this focus was restored from the last visit, so the map keeps its saved zoom. */
+  restoreView?: boolean;
 }
 
 // 1️⃣ Define context type
@@ -96,7 +99,46 @@ export const AppContextProvider = ({ children }: { children: ReactNode }) => {
   const [blowingManholesUpdateFlag, setBlowingManholesUpdateFlag] = useState(false);
   const [mapFocus, setMapFocus] = useState<MapFocus | null>(null);
   const [landbaseVisible, setLandbaseVisible] = useState<Record<string, boolean>>({});
-  
+  const [viewReady, setViewReady] = useState(false);
+
+  useEffect(() => {
+    const saved = loadView();
+    if (saved.layers) {
+      setLayers((prev) => {
+        const next = { ...prev };
+        (Object.keys(prev) as (keyof typeof prev)[]).forEach((key) => {
+          if (typeof saved.layers?.[key] === "boolean") next[key] = Boolean(saved.layers[key]);
+        });
+        return next;
+      });
+    }
+    if (saved.landbaseVisible && typeof saved.landbaseVisible === "object") {
+      setLandbaseVisible(saved.landbaseVisible);
+    }
+    if (isSavedMapFocus(saved.mapFocus)) {
+      setMapFocus({ ...saved.mapFocus, geojson: saved.mapFocus.geojson ?? null, restoreView: true });
+    }
+    setViewReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!viewReady) return;
+    saveView({
+      layers,
+      landbaseVisible,
+      mapFocus: mapFocus
+        ? {
+            id: mapFocus.id,
+            label: mapFocus.label,
+            bounds: mapFocus.bounds,
+            geojson: mapFocus.geojson,
+            showBoundary: mapFocus.showBoundary,
+            requestedAt: mapFocus.requestedAt,
+          }
+        : null,
+    });
+  }, [viewReady, layers, landbaseVisible, mapFocus]);
+
   const toggleLayer = (layerName: string, checked: boolean) => {
     setLayers(prev => ({
       ...prev,

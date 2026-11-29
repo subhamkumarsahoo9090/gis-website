@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { downloadData, type DownloadFormat } from '../utils/trenchDownloadUtils';
+import { formatWhen } from '@/utils/formatDate';
 interface CouplerSummaryPopupProps {
   coupler: any;
   onMoreClick?: (coupler: any) => void;
@@ -25,7 +26,7 @@ const generateCouplerPdfContent = (data: any, doc: any) => {
 
   doc.setFontSize(10);
   doc.text(`Coupler ID: ${data._id?.slice(-8) || "N/A"}`, 10, 20);
-  doc.text(`Generated: ${new Date().toLocaleString()}`, 10, 26);
+  doc.text(`Generated: ${formatWhen(new Date())}`, 10, 26);
 
   let y = 38;
 
@@ -101,9 +102,9 @@ const generateCouplerPdfContent = (data: any, doc: any) => {
   );
   y += 7;
 
-  doc.text(`Created At: ${new Date(data.createdAt).toLocaleString()}`, 10, y);
+  doc.text(`Created At: ${formatWhen(data.createdAt)}`, 10, y);
   y += 7;
-  doc.text(`Updated At: ${new Date(data.updatedAt).toLocaleString()}`, 10, y);
+  doc.text(`Updated At: ${formatWhen(data.updatedAt)}`, 10, y);
 
   return y;
 };
@@ -290,7 +291,7 @@ const handleDownload = async (format: DownloadFormat) => {
         <div className="flex items-center justify-between text-xs text-gray-600">
           <span>Updated</span>
           <span>
-            {new Date(coupler?.updatedAt || Date.now()).toLocaleDateString()}
+            {formatWhen(coupler?.updatedAt || Date.now())}
           </span>
         </div>
       </div>
