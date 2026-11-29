@@ -1,4 +1,4 @@
-import data from "../node_modules/india-states-districts/state_discripts.json";
+import data from "./stateDistricts.json";
 
 type Area = { name: string; districts: string[] };
 

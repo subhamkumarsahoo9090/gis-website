@@ -34,6 +34,7 @@ import { pitCoordinatesService } from "@/services/pitCoordinates.service";
 import { BlowingSummaryPopup } from "./BlowingSummaryPopup";
 import { BlowingDetailModal } from "./BlowingDetailModal";
 import { AreaFocusLayer } from "./AreaFocusLayer";
+import { ExternalDataLayer } from "./ExternalDataLayer";
 import { useMapIcons } from "@/hooks/useMapIcons";
 
 const letterIcon = (letter: string, background: string, glow: string) =>
@@ -219,7 +220,7 @@ function LocationButton({ onClick, isLoading }: LocationButtonProps) {
     <button
       onClick={onClick}
       disabled={isLoading}
-      className="absolute bottom-32 right-4 z-[1000] bg-white p-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 border-2 border-purple-200 hover:border-purple-400 disabled:opacity-50"
+      className="map-locate-btn absolute bottom-32 right-4 z-[1000] bg-white p-3 rounded-full shadow-lg hover:shadow-xl transition-all duration-200 border-2 border-purple-200 hover:border-purple-400 disabled:opacity-50"
       title="Find my location"
     >
       {isLoading ? (
@@ -761,6 +762,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         <PopupMemory />
         <CenterMap center={centerTo} zoom={zoomLevel} />
         <AreaFocusLayer />
+        <ExternalDataLayer />
 
         {currentLocation && CurrentLocationIcon && (
           <>

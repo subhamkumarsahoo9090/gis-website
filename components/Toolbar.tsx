@@ -1,8 +1,11 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import SidebarDrawer from "./SidebarDrawer";
 import NetworkLibrarySidebar from "./NetworkLibrarySidebar";
+import { ExternalDataPanel } from "./ExternalDataPanel";
+import { setExternalPanelOpen, useExternalData } from "@/lib/externalData";
 import {
   Eye,
   MapPin,
@@ -42,11 +45,93 @@ import { PiNotebookDuotone, PiPolygonDuotone } from "react-icons/pi";
 import FloatingPopup from "./MinimizePopupScreen";
 import FiberCutTracing from "./FiberCutTracing";
 import SurveyReport from "./SurveyReport";
+import RowReportPopup from "./RowReportPopup";
 import { RiStickyNoteAddLine } from "react-icons/ri";
 import {  FaRoute } from "react-icons/fa6";
 import { TbBuildingSkyscraper, TbRainbow } from "react-icons/tb";
 import { TiExportOutline } from "react-icons/ti";
 import { GrInherit } from "react-icons/gr";
+
+interface TipStyle {
+  top: number;
+  left: number;
+  caret: number;
+  visibility: "hidden" | "visible";
+}
+
+function FeatureTooltip({
+  label,
+  children,
+}: {
+  label: string;
+  children: React.ReactNode;
+}) {
+  const anchorRef = useRef<HTMLSpanElement>(null);
+  const tipRef = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+  const [style, setStyle] = useState<TipStyle>({
+    top: 0,
+    left: 0,
+    caret: 0,
+    visibility: "hidden",
+  });
+
+  const show = () => setOpen(true);
+
+  const hide = () => setOpen(false);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    const anchor = anchorRef.current;
+    const tip = tipRef.current;
+    if (!anchor || !tip) return;
+
+    const anchorBox = anchor.getBoundingClientRect();
+    const tipBox = tip.getBoundingClientRect();
+    const center = anchorBox.left + anchorBox.width / 2;
+    const margin = 8;
+    let left = center - tipBox.width / 2;
+    left = Math.max(margin, Math.min(left, window.innerWidth - tipBox.width - margin));
+
+    setStyle({
+      top: anchorBox.top - tipBox.height - 6,
+      left,
+      caret: center - left,
+      visibility: "visible",
+    });
+  }, [open, label]);
+
+  return (
+    <span
+      ref={anchorRef}
+      className="inline-flex"
+      onMouseEnter={show}
+      onMouseLeave={hide}
+      onFocus={show}
+      onBlur={hide}
+    >
+      {children}
+      {open &&
+        createPortal(
+          <div
+            ref={tipRef}
+            role="tooltip"
+            className="fixed z-[5000] pointer-events-none"
+            style={{ top: style.top, left: style.left, visibility: style.visibility }}
+          >
+            <div className="relative bg-[#222] text-white text-[12px] leading-tight font-normal px-2 py-1.5 rounded-[4px] whitespace-nowrap shadow-[0_2px_6px_rgba(0,0,0,0.35)]">
+              {label}
+              <span
+                className="absolute top-full h-0 w-0 -translate-x-1/2 border-x-[5px] border-x-transparent border-t-[5px] border-t-[#222]"
+                style={{ left: style.caret }}
+              />
+            </div>
+          </div>,
+          document.body
+        )}
+    </span>
+  );
+}
 
 interface SubAction {
   icon: LucideIcon;
@@ -61,6 +146,7 @@ interface ToolbarGroupProps {
   subActions?: SubAction[];
   colorClass?: "indigo" | "purple" | "blue";
   onClick?: () => void;
+  active?: boolean;
 }
 
 const ToolbarGroup = ({ 
@@ -69,6 +155,7 @@ const ToolbarGroup = ({
   subActions = [], 
   colorClass = "indigo",
   onClick,
+  active = false,
 }: ToolbarGroupProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -96,20 +183,20 @@ const ToolbarGroup = ({
 
   return (
     <div className="relative" ref={dropdownRef}>
-      <button
-        onClick={() => (isDropdown ? setIsOpen(!isOpen) : onClick?.())}
-        className={`p-2.5 rounded-lg transition-all duration-200 group relative flex items-center justify-center bg-transparent`}
-        title={title}
-        aria-label={title}
-      >
-        <span className="transition-colors text-gray-700 group-hover:text-indigo-600" >
-          {MainIcon}
-        </span>
-        {/* Active Indicator Dot for dropdowns */}
-        {isOpen && (
-          <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 w-1 h-1 bg-indigo-600 rounded-full"></span>
-        )}
-      </button>
+      <FeatureTooltip label={title}>
+        <button
+          onClick={() => (isDropdown ? setIsOpen(!isOpen) : onClick?.())}
+          className={`p-2.5 rounded-lg transition-all duration-200 group relative flex items-center justify-center bg-transparent`}
+          aria-label={title}
+        >
+          <span className={`transition-colors ${active ? "text-indigo-600" : "text-gray-700 group-hover:text-indigo-600"}`}>
+            {MainIcon}
+          </span>
+          {(isOpen || active) && (
+            <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 w-1 h-1 bg-indigo-600 rounded-full"></span>
+          )}
+        </button>
+      </FeatureTooltip>
 
       {/* Animated Dropdown Menu */}
       {isDropdown && (
@@ -120,26 +207,26 @@ const ToolbarGroup = ({
             }`}
         >
           {subActions.map((action, idx) => (
-            <button
-              key={idx}
-              onClick={() => {
-                action.onClick?.();
-                setIsOpen(false);
-              }}
-              className={`flex items-center justify-center p-2.5 rounded-lg transition-all duration-200 group
-                ${action.color === 'purple' ? 'hover:bg-purple-50' : 'hover:bg-indigo-50'}
-              `}
-              title={action.label}
-              aria-label={action.label}
-            >
-              <div className={`p-1.5 rounded-md transition-colors
-                ${action.color === 'purple'
-                  ? 'bg-purple-100 text-purple-600 group-hover:bg-purple-600 group-hover:text-white'
-                  : 'bg-indigo-100 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white'}
-              ` } >
-                <action.icon size={18} />
-              </div>
-            </button>
+            <FeatureTooltip key={idx} label={action.label}>
+              <button
+                onClick={() => {
+                  action.onClick?.();
+                  setIsOpen(false);
+                }}
+                className={`flex items-center justify-center p-2.5 rounded-lg transition-all duration-200 group
+                  ${action.color === 'purple' ? 'hover:bg-purple-50' : 'hover:bg-indigo-50'}
+                `}
+                aria-label={action.label}
+              >
+                <div className={`p-1.5 rounded-md transition-colors
+                  ${action.color === 'purple'
+                    ? 'bg-purple-100 text-purple-600 group-hover:bg-purple-600 group-hover:text-white'
+                    : 'bg-indigo-100 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white'}
+                ` } >
+                  <action.icon size={18} />
+                </div>
+              </button>
+            </FeatureTooltip>
           ))}
         </div>
       )}
@@ -153,6 +240,7 @@ interface IconDataItem {
   icon: React.ReactNode;
   subActions: any;
   onClick?: () => void;
+  active?: boolean;
 }
 
 interface ToolbarProps {
@@ -162,7 +250,9 @@ interface ToolbarProps {
 export function Toolbar({ onToggleSidebar }: ToolbarProps) {
   const [showPopup, setShowPopup] = useState(false);
   const [survayshow, setsurvayshow] = useState(false);
+  const [showRowReport, setShowRowReport] = useState(false);
   const [showNELibrary, setShowNELibrary] = useState(false);
+  const { panelOpen } = useExternalData();
   const [bufferRadius, setBufferRadius] = useState(50);
 
   const iconData: IconDataItem[] = [
@@ -181,7 +271,7 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
     },
     {
       id: "table",
-      title: "Mislanious Table",
+      title: "Miscellaneous Tools",
       icon: <Wrench size={20} />, 
       subActions: [
                 { icon:Merge, label: "Merge Tool" },
@@ -191,13 +281,13 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
     },
     {
       id: "trecing",
-      title: "Fiber Cut Trecing",
+      title: "Fiber Cut Tracing",
       icon: <TextSearch size={20} onClick={() => setShowPopup(e => !e)} />, 
       subActions: []
     },
     {
       id: "reports",
-      title: "Survay Reports",
+      title: "Survey Reports",
       icon: <svg onClick={() => setsurvayshow(e => !e)} className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
           </svg>,
@@ -237,7 +327,7 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
 
     {
       id: "Planing",
-      title: "Network Planing",
+      title: "Network Planning",
       icon: <TbRainbow size={20} />, 
       subActions: []
     },
@@ -246,20 +336,23 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
     {
       id: "row",
       title: "Row Report",
-      icon: <NotepadText size={20} />, 
-      subActions: []
+      icon: <NotepadText size={20} />,
+      subActions: [],
+      onClick: () => setShowRowReport(true),
     },
     {
       id: "row",
-      title: "BOM/BOQ report",
+      title: "BOM/BOQ Report",
       icon: <PiNotebookDuotone  size={20} />, 
       subActions: []
     },
  {
       id: "external data view",
       title: "External Data View",
-      icon: <SquareKanban size={20} />, 
-      subActions: []
+      icon: <SquareKanban size={20} />,
+      subActions: [],
+      active: panelOpen,
+      onClick: () => setExternalPanelOpen(!panelOpen),
     },
 
  {
@@ -270,7 +363,7 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
     },
  {
       id: "Building",
-      title: "Building Survay",
+      title: "Building Survey",
       icon: <TbBuildingSkyscraper size={20} />, 
       subActions: []
     },
@@ -288,7 +381,7 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
     },
  {
       id: "Smart Planer",
-      title: "Smart Planer",
+      title: "Smart Planner",
       icon: <Lightbulb size={20} />, 
       subActions: []
     },
@@ -330,6 +423,7 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
               title={group.title}
               subActions={group.subActions}
               onClick={group.onClick}
+              active={group.active}
             />
           ))}
         </div>
@@ -350,6 +444,10 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
       >
         <SurveyReport/>
       </FloatingPopup>
+
+      <ExternalDataPanel open={panelOpen} onClose={() => setExternalPanelOpen(false)} />
+
+      {showRowReport && <RowReportPopup onClose={() => setShowRowReport(false)} />}
 
       <SidebarDrawer isOpen={showNELibrary} onClose={() => setShowNELibrary(false)}>
         <NetworkLibrarySidebar

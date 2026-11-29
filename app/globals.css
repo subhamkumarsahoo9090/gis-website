@@ -68,3 +68,13 @@ body {
   display: none; /* Chrome, Safari */
 }
 
+@media (min-width: 720px) {
+  body.external-data-open .leaflet-right {
+    right: 372px;
+  }
+
+  body.external-data-open .map-locate-btn {
+    right: calc(372px + 16px);
+  }
+}
+

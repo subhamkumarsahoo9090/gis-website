@@ -1,0 +1,321 @@
+"use client";
+
+import { useEffect, useSyncExternalStore } from "react";
+import api from "@/lib/axios";
+import { API_ROUTES } from "@/lib/apiRoutes";
+import { parseMapFile, type KmlColorCount, type KmlFeature, type ParsedKml } from "./kml";
+
+export type ExternalFile = {
+  id: string;
+  fileName: string;
+  size: number;
+  uploadedBy: string;
+  uploadedAt: number;
+  visible: boolean;
+  colors: KmlColorCount[];
+  featureCount: number;
+  bounds: ParsedKml["bounds"];
+  features: KmlFeature[];
+};
+
+type Snapshot = {
+  files: ExternalFile[];
+  focus: { id: string; token: number } | null;
+  ready: boolean;
+  panelOpen: boolean;
+};
+
+type StoredFile = {
+  id: string;
+  fileName: string;
+  size: number;
+  uploadedBy: string;
+  uploadedAt: number;
+  visible: boolean;
+  blob: Blob;
+  summary: Pick<ExternalFile, "colors" | "featureCount" | "bounds" | "features">;
+};
+
+const DB_NAME = "gis-external-layers";
+const STORE = "files";
+
+let snapshot: Snapshot = { files: [], focus: null, ready: false, panelOpen: false };
+const listeners = new Set<() => void>();
+let dbPromise: Promise<IDBDatabase> | null = null;
+let queue: Promise<void> = Promise.resolve();
+let loadStarted = false;
+
+function commit(patch: Partial<Snapshot>) {
+  snapshot = { ...snapshot, ...patch };
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function getSnapshot() {
+  return snapshot;
+}
+
+function enqueue(task: () => Promise<void>) {
+  const run = queue.then(task, task);
+  queue = run.then(
+    () => undefined,
+    () => undefined
+  );
+  return run;
+}
+
+function openDb(): Promise<IDBDatabase> {
+  if (typeof indexedDB === "undefined") return Promise.reject(new Error("Storage is not available in this browser."));
+  if (!dbPromise) {
+    dbPromise = new Promise((resolve, reject) => {
+      const request = indexedDB.open(DB_NAME, 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: "id" });
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => {
+        dbPromise = null;
+        reject(request.error);
+      };
+    });
+  }
+  return dbPromise;
+}
+
+function transactionDone(mode: IDBTransactionMode, run: (store: IDBObjectStore) => void): Promise<void> {
+  return openDb().then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(STORE, mode);
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+        tx.onabort = () => reject(tx.error);
+        run(tx.objectStore(STORE));
+      })
+  );
+}
+
+function readAll(): Promise<StoredFile[]> {
+  return openDb().then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const request = db.transaction(STORE, "readonly").objectStore(STORE).getAll();
+        request.onsuccess = () => resolve(request.result as StoredFile[]);
+        request.onerror = () => reject(request.error);
+      })
+  );
+}
+
+function stamp(fileId: string, parsed: ParsedKml): ParsedKml {
+  return {
+    ...parsed,
+    features: parsed.features.map((feature, index) => ({ ...feature, id: `${fileId}-${index}` })),
+  };
+}
+
+function fromApi(row: {
+  _id: string;
+  fileName: string;
+  size: number;
+  uploadedByName?: string;
+  visible?: boolean;
+  colors?: KmlColorCount[];
+  featureCount?: number;
+  bounds?: ParsedKml["bounds"];
+  features?: KmlFeature[];
+  createdAt?: string;
+}): ExternalFile {
+  const features = Array.isArray(row.features) ? row.features : [];
+  return {
+    id: String(row._id),
+    fileName: row.fileName,
+    size: row.size,
+    uploadedBy: row.uploadedByName || "You",
+    uploadedAt: row.createdAt ? new Date(row.createdAt).getTime() : Date.now(),
+    visible: row.visible !== false,
+    colors: row.colors || [],
+    featureCount: row.featureCount || features.length,
+    bounds: row.bounds || null,
+    features: features.map((feature, index) => ({ ...feature, id: feature.id || `${row._id}-${index}` })),
+  };
+}
+
+function apiMessage(error: unknown, fallback: string) {
+  const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+  return new Error(message || fallback);
+}
+
+async function saveOnServer(file: File, summary: ParsedKml) {
+  const body = new FormData();
+  body.append("file", file, file.name);
+  body.append(
+    "summary",
+    JSON.stringify({
+      colors: summary.colors,
+      featureCount: summary.featureCount,
+      bounds: summary.bounds,
+      features: summary.features,
+    })
+  );
+  const response = await api.post(API_ROUTES.EXTERNAL_LAYERS, body);
+  return fromApi(response.data.data);
+}
+
+async function deleteLocal(id: string) {
+  try {
+    await transactionDone("readwrite", (store) => store.delete(id));
+  } catch {
+    // The browser copy is only a fallback from before files were saved on the server.
+  }
+}
+
+async function migrateLocalFiles(files: ExternalFile[]) {
+  let local: StoredFile[] = [];
+  try {
+    local = await readAll();
+  } catch {
+    return files;
+  }
+  const next = [...files];
+  for (const row of local) {
+    const already = next.some((file) => file.fileName === row.fileName && file.size === row.size);
+    if (already) {
+      await deleteLocal(row.id);
+      continue;
+    }
+    try {
+      let summary = row.summary;
+      if (!summary?.features) summary = stamp(row.id, await parseMapFile(new File([row.blob], row.fileName)));
+      const saved = await saveOnServer(new File([row.blob], row.fileName), summary);
+      next.unshift(saved);
+      await deleteLocal(row.id);
+    } catch (error) {
+      console.error("Could not move a saved file to the server", row.fileName, error);
+    }
+  }
+  return next;
+}
+
+async function load() {
+  try {
+    const response = await api.get(API_ROUTES.EXTERNAL_LAYERS, { timeout: 60000 });
+    const files = await migrateLocalFiles((response.data.data || []).map(fromApi));
+    files.sort((a, b) => b.uploadedAt - a.uploadedAt);
+    commit({ files, ready: true });
+  } catch (error) {
+    console.error("Could not load external files", error);
+    commit({ ready: true });
+  }
+}
+
+export function ensureExternalDataLoaded() {
+  if (loadStarted) return queue;
+  loadStarted = true;
+  return enqueue(load);
+}
+
+export function useExternalData() {
+  const current = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  useEffect(() => {
+    void ensureExternalDataLoaded();
+  }, []);
+  return current;
+}
+
+export function addExternalFile(file: File) {
+  return enqueue(async () => {
+    const summary = stamp("pending", await parseMapFile(file));
+    let saved: ExternalFile;
+    try {
+      saved = await saveOnServer(file, summary);
+    } catch (error) {
+      throw apiMessage(error, "Could not save that file.");
+    }
+    const features = saved.features.map((feature, index) => ({ ...feature, id: `${saved.id}-${index}` }));
+    const next = { ...saved, features };
+    commit({
+      files: [next, ...snapshot.files.filter((item) => item.id !== next.id)],
+      focus: { id: next.id, token: Date.now() },
+      ready: true,
+    });
+  });
+}
+
+async function persistVisible(id: string, visible: boolean) {
+  try {
+    await api.patch(API_ROUTES.EXTERNAL_LAYER(id), { visible });
+  } catch (error) {
+    console.error("Could not update external file", error);
+  }
+}
+
+export function setExternalPanelOpen(open: boolean) {
+  if (snapshot.panelOpen === open) return;
+  commit({ panelOpen: open });
+}
+
+export function showExternalFile(id: string) {
+  if (!snapshot.files.some((file) => file.id === id)) return;
+  commit({
+    files: snapshot.files.map((file) => (file.id === id ? { ...file, visible: true } : file)),
+    focus: { id, token: Date.now() },
+  });
+  void persistVisible(id, true);
+}
+
+export function toggleExternalFile(id: string) {
+  const current = snapshot.files.find((file) => file.id === id);
+  if (!current) return;
+  const visible = !current.visible;
+  commit({
+    files: snapshot.files.map((file) => (file.id === id ? { ...file, visible } : file)),
+    focus: visible ? { id, token: Date.now() } : snapshot.focus,
+  });
+  void persistVisible(id, visible);
+}
+
+export function setAllExternalVisible(visible: boolean) {
+  const ids = snapshot.files.map((file) => file.id);
+  commit({
+    files: snapshot.files.map((file) => ({ ...file, visible })),
+    focus: visible ? snapshot.focus : null,
+  });
+  void Promise.all(ids.map((id) => persistVisible(id, visible))).catch((error) => {
+    console.error("Could not update external files", error);
+  });
+}
+
+export function removeExternalFile(id: string) {
+  const previous = snapshot.files;
+  commit({
+    files: snapshot.files.filter((file) => file.id !== id),
+    focus: snapshot.focus?.id === id ? null : snapshot.focus,
+  });
+  void api.delete(API_ROUTES.EXTERNAL_LAYER(id)).catch((error) => {
+    console.error("Could not delete external file", error);
+    commit({ files: previous });
+  });
+}
+
+export async function downloadExternalFile(id: string) {
+  const file = snapshot.files.find((item) => item.id === id);
+  if (!file) throw new Error("That file is no longer available to download.");
+  try {
+    const response = await api.get(API_ROUTES.EXTERNAL_LAYER_FILE(id), { responseType: "blob", timeout: 60000 });
+    const url = URL.createObjectURL(response.data);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file.fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  } catch (error) {
+    throw apiMessage(error, "Could not download that file.");
+  }
+}

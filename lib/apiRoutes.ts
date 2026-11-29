@@ -39,4 +39,7 @@ export const API_ROUTES = {
   RING_GPS: (ringId: string) => `/master/rings/${ringId}/gps`,
   ICONS: '/icons',
   UPLOAD_ICON: (key: string) => `/icons/${key}`,
+  EXTERNAL_LAYERS: '/external-layers',
+  EXTERNAL_LAYER: (id: string) => `/external-layers/${id}`,
+  EXTERNAL_LAYER_FILE: (id: string) => `/external-layers/${id}/file`,
 };
