@@ -35,11 +35,14 @@ export function LayerGroup({ title, layers, defaultExpanded = false }: LayerGrou
         type="button"
         onClick={() => setIsExpanded(!isExpanded)}
         aria-expanded={isExpanded}
-        className="w-full px-3.5 py-3 bg-white hover:bg-[#fafafa] flex items-center justify-between text-sm font-semibold text-gray-800 transition-colors duration-200"
+        className="w-full px-3 py-2.5 bg-white hover:bg-[#fafafa] flex items-center justify-between transition-colors duration-200"
       >
-        <span>{title}</span>
+        <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-gray-500 whitespace-nowrap">
+          <span className="w-1 h-3.5 rounded-full bg-gradient-to-b from-[#6B5FCF] to-sky-400" />
+          {title}
+        </span>
         <svg
-          className={`w-4 h-4 text-gray-500 transition-transform duration-200 ${
+          className={`w-3.5 h-3.5 text-gray-400 transition-transform duration-200 ${
             isExpanded ? "rotate-180" : ""
           }`}
           fill="none"
@@ -56,7 +59,7 @@ export function LayerGroup({ title, layers, defaultExpanded = false }: LayerGrou
       </button>
 
       {isExpanded && (
-        <div className="border-t border-[#eef0f3] px-3 py-3 bg-white">
+        <div className="border-t border-[#eef0f3] px-2 py-2 bg-white">
           {layers}
         </div>
       )}

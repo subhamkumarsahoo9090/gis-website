@@ -60,13 +60,15 @@ interface ToolbarGroupProps {
   title: string;
   subActions?: SubAction[];
   colorClass?: "indigo" | "purple" | "blue";
+  onClick?: () => void;
 }
 
 const ToolbarGroup = ({ 
   mainIcon: MainIcon, 
   title, 
   subActions = [], 
-  colorClass = "indigo" 
+  colorClass = "indigo",
+  onClick,
 }: ToolbarGroupProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -95,7 +97,7 @@ const ToolbarGroup = ({
   return (
     <div className="relative" ref={dropdownRef}>
       <button
-        onClick={() => isDropdown && setIsOpen(!isOpen)}
+        onClick={() => (isDropdown ? setIsOpen(!isOpen) : onClick?.())}
         className={`p-2.5 rounded-lg transition-all duration-200 group relative flex items-center justify-center bg-transparent`}
         title={title}
         aria-label={title}
@@ -150,6 +152,7 @@ interface IconDataItem {
   title: string;
   icon: React.ReactNode;
   subActions: any;
+  onClick?: () => void;
 }
 
 interface ToolbarProps {
@@ -293,7 +296,8 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
       id: "toggle layers",
       title: "Toggle Layers",
       icon: <Layers  size={20} />, 
-      subActions: []
+      subActions: [],
+      onClick: onToggleSidebar,
     },
  {
       id: "Information",
@@ -317,18 +321,7 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
 
   return (
     <>
-      <div className="w-full bg-white border-b-2 border-indigo-100 shadow flex items-center justify-between px-6 py-1.5" style={{minHeight: '40px', height: '40px'}}>
-        {/* Left side - Layers section */}
-        <button
-          onClick={onToggleSidebar}
-          className="flex items-center space-x-2 p-2 rounded-lg hover:bg-indigo-50 transition-colors duration-200"
-          type="button"
-        >
-          <Layers size={20} className="text-indigo-600" />
-          <span className="text-sm font-semibold text-gray-700">Layers</span>
-        </button>
-
-        {/* Right side - Existing toolbar items */}
+      <div className="w-full bg-[#f6f7f9] border-b border-gray-200 flex items-center justify-end px-6 py-1.5" style={{minHeight: '40px', height: '40px'}}>
         <div className="flex items-center space-x-1">
           {iconData.map((group, index) => (
             <ToolbarGroup
@@ -336,6 +329,7 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
               mainIcon={group.icon}
               title={group.title}
               subActions={group.subActions}
+              onClick={group.onClick}
             />
           ))}
         </div>

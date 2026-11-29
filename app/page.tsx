@@ -17,6 +17,8 @@ import { OFC } from "@/types/ofc";
 import { showSuccessToast, showErrorToast, showLoadingToast, dismissToast } from "@/utils/toast";
 import { pitCoordinatesService } from "@/services/pitCoordinates.service";
 import { blowingManholesService } from "@/services/blowingManholes.service";
+import { rackService, Rack } from "@/services/rack.service";
+import { geoLayerService } from "@/services/geoLayer.service";
 
 
 
@@ -41,6 +43,12 @@ function HomeContent() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [pitCoordinate, setPitCoordinate] = useState<any[]>([]);
   const [blowingManholes, setBlowingManholes] = useState<any[]>([]);
+  const [rackData, setRackData] = useState<Rack[]>([]);
+  const [poleData, setPoleData] = useState<any[]>([]);
+  const [spanData, setSpanData] = useState<any[]>([]);
+  const [fdpaData, setFdpaData] = useState<any[]>([]);
+  const [networkAssets, setNetworkAssets] = useState<any[]>([]);
+  const [landbaseData, setLandbaseData] = useState<any[]>([]);
   const { pitUpdateFlag, manholeUpdateFlag, ofcUpdateFlag, trenchUpdateFlag, couplerUpdateFlag, pitCoordinateUpdateFlag, blowingManholesUpdateFlag } = useAuth();
   useEffect(() => {
     const fetchPits = async () => {
@@ -220,6 +228,31 @@ function HomeContent() {
     fetchAllBlowingManholes();
   }, [blowingManholesUpdateFlag]);
 
+  useEffect(() => {
+    rackService
+      .getRacks()
+      .then(setRackData)
+      .catch((error) => {
+        showErrorToast('Failed to load rack data.');
+        console.error('Error fetching rack data:', error);
+      });
+  }, []);
+
+  useEffect(() => {
+    const load = (label: string, request: Promise<any[]>, setter: (rows: any[]) => void) =>
+      request
+        .then(setter)
+        .catch((error) => {
+          showErrorToast(`Failed to load ${label} data.`);
+          console.error(`Error fetching ${label} data:`, error);
+        });
+    load("pole", geoLayerService.getPoles(), setPoleData);
+    load("span", geoLayerService.getSpans(), setSpanData);
+    load("FDP", geoLayerService.getFdpa(), setFdpaData);
+    load("network asset", geoLayerService.getNetworkAssets(), setNetworkAssets);
+    load("landbase", geoLayerService.getLandbases(), setLandbaseData);
+  }, []);
+
 
 
 
@@ -231,20 +264,28 @@ function HomeContent() {
   return (
     <div className="flex flex-col h-screen overflow-hidden">
       <Header />
-      <Toolbar onToggleSidebar={toggleSidebar} />
       <div className="flex flex-1 overflow-hidden">
         <Sidebar isOpen={isSidebarOpen} />
-        <main className="flex-1 relative h-full overflow-hidden">
-          <MapView
-            pitData={pitData}
-            manholeData={manholeData}
-            ofcData={ofcData}
-            trenchData={trenchData}
-            couplerData={couplerData}
-            pitCoordinate={pitCoordinate}
-            blowingManholes={blowingManholes}
-          />
-        </main>
+        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+          <Toolbar onToggleSidebar={toggleSidebar} />
+          <main className="flex-1 relative h-full overflow-hidden">
+            <MapView
+              pitData={pitData}
+              manholeData={manholeData}
+              ofcData={ofcData}
+              trenchData={trenchData}
+              couplerData={couplerData}
+              pitCoordinate={pitCoordinate}
+              blowingManholes={blowingManholes}
+              rackData={rackData}
+              poleData={poleData}
+              spanData={spanData}
+              fdpaData={fdpaData}
+              networkAssets={networkAssets}
+              landbaseData={landbaseData}
+            />
+          </main>
+        </div>
       </div>
     </div>
   );

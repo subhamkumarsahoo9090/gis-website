@@ -8,6 +8,13 @@ import { CoordinateDisplay } from "./CoordinateDisplay";
 import { Toolbar } from "./Toolbar";
 import { useAuth } from "@/context/contextProvider";
 import { PitSummaryPopup } from "./PitSummaryPopup";
+import { StackedPitsPopup } from "./StackedPitsPopup";
+import { RackSummaryPopup } from "./RackSummaryPopup";
+import { RackDetailModal } from "./RackDetailModal";
+import type { Rack } from "@/services/rack.service";
+import { PointMarkers, SpanLines } from "./GeoLayers";
+import { AssetDetailDrawer, AssetSummaryPopup, describeAsset } from "./AssetDetail";
+import { LANDBASE_LAYERS } from "./LandbaseLayerList";
 import { PitDetailModal } from "./PitDetailModal";
 import ManholeSummaryPopup from "./ManholeSummaryPopup";
 import { ManholeDetailModal } from "./ManholeDetailModal";
@@ -25,6 +32,59 @@ import { PitCoordinateDetailModal } from "./PitCoordinateDetailModal";
 import { pitCoordinatesService } from "@/services/pitCoordinates.service";
 import { BlowingSummaryPopup } from "./BlowingSummaryPopup";
 import { BlowingDetailModal } from "./BlowingDetailModal";
+import { AreaFocusLayer } from "./AreaFocusLayer";
+import { useMapIcons } from "@/hooks/useMapIcons";
+
+const letterIcon = (letter: string, background: string, glow: string) =>
+  L.divIcon({
+    html: `<div style="width: 28px; height: 28px; background: ${background}; border: 3px solid white; border-radius: 50%; box-shadow: 0 0 15px ${glow}; display: flex; align-items: center; justify-content: center; font-size: 12px; color: white; font-weight: bold;">${letter}</div>`,
+    className: "pit-marker",
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+  });
+
+/** Point assets are pin-shaped; the pin's tip sits at 84% of the image height. */
+const backendIcon = (url: string) =>
+  L.icon({ iconUrl: url, iconSize: [32, 32], iconAnchor: [16, 27], popupAnchor: [0, -24] });
+
+/** Asset icon inside a ring marking which end of a line it is. */
+const endpointIcon = (url: string | undefined, ring: string, fallbackLetter: string) =>
+  L.divIcon({
+    html: `<div style="width: 26px; height: 26px; background: white; border: 2.5px solid ${ring}; border-radius: 50%; box-shadow: 0 1px 4px rgba(0,0,0,0.3); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: bold; color: ${ring};">${
+      url ? `<img src="${url}" alt="" style="width: 16px; height: 16px; object-fit: contain;" />` : fallbackLetter
+    }</div>`,
+    className: "endpoint-marker",
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+    popupAnchor: [0, -13],
+  });
+
+/** Pin icon with a count badge for several pits saved at the same coordinates. */
+const stackedIcon = (url: string | undefined, count: number) =>
+  L.divIcon({
+    html: `<div style="position: relative; width: 32px; height: 32px;">${
+      url
+        ? `<img src="${url}" alt="" style="width: 32px; height: 32px; object-fit: contain;" />`
+        : `<div style="width: 28px; height: 28px; background: #ff6b35; border: 3px solid white; border-radius: 50%;"></div>`
+    }<span style="position: absolute; top: -4px; right: -6px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: #6B5FCF; border: 2px solid white; color: white; font: 600 10px/14px Arial, sans-serif; text-align: center; box-sizing: border-box;">${count}</span></div>`,
+    className: "stacked-pit-marker",
+    iconSize: [32, 32],
+    iconAnchor: [16, 27],
+    popupAnchor: [0, -24],
+  });
+
+const compactName = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+/** Matches a stored landbase layer name ("3d ref") to its sidebar layer id. */
+const landbaseLayerId = (layerName?: string) =>
+  LANDBASE_LAYERS.find(
+    (layer) => compactName(layer.id.replace(/^landbase-/, "")) === compactName(layerName || "")
+  )?.id;
+
+const START_RING = "#16a34a";
+const END_RING = "#dc2626";
+const OFC_LINE_COLOR = "#0d47a1";
+const TRENCH_LINE_COLOR = "#fbc02d";
 
 // Fix for default marker icons in React-Leaflet
 if (typeof window !== "undefined") {
@@ -115,8 +175,43 @@ interface MapViewProps {
   pitData: any[];
 }
 
-export default function MapView({ pitData, manholeData, ofcData, trenchData, couplerData, pitCoordinate, blowingManholes }: { pitData: any[]; manholeData: any[]; ofcData: any[]; trenchData: any[]; couplerData: any[]; pitCoordinate: any[]; blowingManholes: any[] }) {
-  const { layers } = useAuth();
+export default function MapView({ pitData, manholeData, ofcData, trenchData, couplerData, pitCoordinate, blowingManholes, rackData = [], poleData = [], spanData = [], fdpaData = [], networkAssets = [], landbaseData = [] }: { pitData: any[]; manholeData: any[]; ofcData: any[]; trenchData: any[]; couplerData: any[]; pitCoordinate: any[]; blowingManholes: any[]; rackData?: Rack[]; poleData?: any[]; spanData?: any[]; fdpaData?: any[]; networkAssets?: any[]; landbaseData?: any[] }) {
+  const { layers, mapFocus, setMapFocus, landbaseVisible } = useAuth();
+  const iconUrls = useMapIcons();
+  const markerIcons = useMemo(() => {
+    const pick = (key: string, fallback: L.DivIcon) => (iconUrls[key] ? backendIcon(iconUrls[key]) : fallback);
+    return {
+      pit: pick("pit", letterIcon("P", "#ff6b35", "rgba(255, 107, 53, 0.7)")),
+      manhole: pick("manhole", letterIcon("M", "#35f5ff", "rgba(53, 245, 255, 0.7)")),
+      coupler: pick("coupler", letterIcon("C", "#f59e0b", "rgba(245, 158, 11, 0.7)")),
+      blowingManhole: pick("blowing-manhole", letterIcon("B", "linear-gradient(135deg, #ff6b35, #f7931e)", "rgba(255, 107, 53, 0.8)")),
+      rack: pick("rack", letterIcon("R", "#546e7a", "rgba(84, 110, 122, 0.6)")),
+      pole: pick("pole", letterIcon("P", "#6d4c41", "rgba(109, 76, 65, 0.6)")),
+      fdpa: pick("fdp", letterIcon("F", "#6a1b9a", "rgba(106, 27, 154, 0.6)")),
+      routeIndicator: pick("route-indicator", letterIcon("R", "#f5a623", "rgba(245, 166, 35, 0.6)")),
+      splitter: pick("splitter", letterIcon("S", "#ef6c00", "rgba(239, 108, 0, 0.6)")),
+      fdp: pick("fdp", letterIcon("F", "#6a1b9a", "rgba(106, 27, 154, 0.6)")),
+      cpe: pick("cpe", letterIcon("C", "#1e88e5", "rgba(30, 136, 229, 0.6)")),
+      fpoi: pick("fpoi", letterIcon("F", "#8d6e63", "rgba(141, 110, 99, 0.6)")),
+      depthPoint: pick("depth-point", letterIcon("D", "#66bb6a", "rgba(102, 187, 106, 0.6)")),
+      ofcStart: endpointIcon(iconUrls.manhole, START_RING, "S"),
+      ofcEnd: endpointIcon(iconUrls.manhole, END_RING, "E"),
+      trenchStart: endpointIcon(iconUrls.pit, START_RING, "P"),
+      trenchEnd: endpointIcon(iconUrls.pit, END_RING, "P"),
+    };
+  }, [iconUrls]);
+
+  const pitGroups = useMemo(() => {
+    const groups = new Map<string, any[]>();
+    for (const pit of pitData) {
+      if (!Number.isFinite(pit.latitude) || !Number.isFinite(pit.longitude)) continue;
+      const key = `${pit.latitude.toFixed(6)},${pit.longitude.toFixed(6)}`;
+      const group = groups.get(key);
+      if (group) group.push(pit);
+      else groups.set(key, [pit]);
+    }
+    return Array.from(groups.values());
+  }, [pitData]);
   const [coordinates, setCoordinates] = useState({
     lat: DEFAULT_CENTER[0],
     lng: DEFAULT_CENTER[1],
@@ -151,6 +246,11 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
   const [selectedBlowingManhole, setSelectedBlowingManhole] = useState<any>(null);
   const [showBlowingDetailModal, setShowBlowingDetailModal] = useState(false);
   const [activeLayer, setActiveLayer] = useState<'default' | 'satellite' | 'terrain'>('default');
+  const [selectedRack, setSelectedRack] = useState<Rack | null>(null);
+  const [selectedAsset, setSelectedAsset] = useState<{ kind: string; item: any } | null>(null);
+  const assetPopup = (kind: string, item: any) => (
+    <AssetSummaryPopup view={describeAsset(kind, item)} onMore={() => setSelectedAsset({ kind, item })} />
+  );
 
   const tileLayers = useMemo(() => ({
     default: {
@@ -456,6 +556,11 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
           onSave={handleSavePit}
         />
       )}
+      {selectedRack && <RackDetailModal rack={selectedRack} onClose={() => setSelectedRack(null)} />}
+      {selectedAsset && (
+        <AssetDetailDrawer view={describeAsset(selectedAsset.kind, selectedAsset.item)} onClose={() => setSelectedAsset(null)} />
+      )}
+
       {/* Location Permission Prompt */}
       {showPermissionPrompt && (
         <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 z-[1002] bg-white rounded-2xl shadow-2xl p-8 max-w-md">
@@ -506,6 +611,27 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         </div>
       )}
 
+      {mapFocus && (
+        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1001] flex items-center gap-2 pl-3 pr-1 py-1 bg-white border border-[#e6e8ee] rounded-[6px] shadow-md">
+          <span className="w-2 h-2 rounded-full bg-[#6B5FCF]" />
+          <span className="text-[12px] text-gray-500">
+            {mapFocus.showBoundary ? "Boundary" : "Zoomed to"}
+          </span>
+          <span className="text-[12px] font-semibold text-gray-900 max-w-[220px] truncate">{mapFocus.label}</span>
+          <button
+            type="button"
+            onClick={() => setMapFocus(null)}
+            className="w-6 h-6 flex items-center justify-center rounded-[6px] text-gray-400 hover:text-gray-700 hover:bg-gray-100"
+            aria-label="Clear area focus"
+            title="Clear"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      )}
+
       <MapContainer
         center={DEFAULT_CENTER}
         zoom={DEFAULT_ZOOM}
@@ -522,6 +648,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
               attribution={tileLayers.default.attribution}
               url={tileLayers.default.url}
               maxZoom={28}
+              maxNativeZoom={19}
             />
           </LayersControl.BaseLayer>
           <LayersControl.BaseLayer checked={activeLayer === 'satellite'} name="Satellite">
@@ -529,6 +656,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
               attribution={tileLayers.satellite.attribution}
               url={tileLayers.satellite.url}
               maxZoom={28}
+              maxNativeZoom={20}
             />
           </LayersControl.BaseLayer>
           <LayersControl.BaseLayer checked={activeLayer === 'terrain'} name="Terrain">
@@ -536,11 +664,13 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
               attribution={tileLayers.terrain.attribution}
               url={tileLayers.terrain.url}
               maxZoom={28}
+              maxNativeZoom={17}
             />
           </LayersControl.BaseLayer>
         </LayersControl>
         <MapEvents onCoordinateChange={handleCoordinateChange} />
         <CenterMap center={centerTo} zoom={zoomLevel} />
+        <AreaFocusLayer />
 
         {currentLocation && CurrentLocationIcon && (
           <>
@@ -579,33 +709,74 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         </Marker> */}
 
         {/* Pit Markers with Summary Popups */}
-        {layers.PIT && pitData.map((pit) => (
+        {layers.PIT && pitGroups.map((group) => (
           <Marker
-            key={pit._id}
-            position={[pit.latitude, pit.longitude]}
-            icon={L.divIcon({
-              html: `<div style="width: 28px; height: 28px; background: #ff6b35; border: 3px solid white; border-radius: 50%; box-shadow: 0 0 15px rgba(255, 107, 53, 0.7); display: flex; align-items: center; justify-content: center; font-size: 12px; color: white; font-weight: bold;">P</div>`,
-              className: "pit-marker",
-              iconSize: [28, 28],
-              iconAnchor: [14, 14],
-            })}
+            key={group[0]._id}
+            position={[group[0].latitude, group[0].longitude]}
+            icon={group.length > 1 ? stackedIcon(iconUrls.pit, group.length) : markerIcons.pit}
           >
             <Popup maxWidth={320}>
-              <PitSummaryPopup pit={pit} onMoreClick={handleMoreClick} />
+              {group.length > 1 ? (
+                <StackedPitsPopup pits={group} onMoreClick={handleMoreClick} />
+              ) : (
+                <PitSummaryPopup pit={group[0]} onMoreClick={handleMoreClick} />
+              )}
             </Popup>
           </Marker>
         ))}
+        {layers.Rack && rackData
+          .filter((rack) => Number.isFinite(rack.latitude) && Number.isFinite(rack.longitude))
+          .map((rack) => (
+            <Marker key={rack._id} position={[rack.latitude, rack.longitude]} icon={markerIcons.rack}>
+              <Popup maxWidth={320}>
+                <RackSummaryPopup rack={rack} onMoreClick={setSelectedRack} />
+              </Popup>
+            </Marker>
+          ))}
+
+        {layers.Pole && <PointMarkers items={poleData} icon={markerIcons.pole} popup={(item) => assetPopup("pole", item)} />}
+        {layers.Span && <SpanLines spans={spanData} popup={(item) => assetPopup("span", item)} />}
+        {layers.FDP && <PointMarkers items={fdpaData} icon={markerIcons.fdpa} popup={(item) => assetPopup("fdpa", item)} />}
+        {layers["Route Indicator"] && (
+          <PointMarkers items={networkAssets.filter((asset) => asset.assetType === "Route Indicator")} icon={markerIcons.routeIndicator} popup={(item) => assetPopup("asset", item)} />
+        )}
+        {layers.Splitter && (
+          <PointMarkers items={networkAssets.filter((asset) => asset.assetType === "Splitter")} icon={markerIcons.splitter} popup={(item) => assetPopup("asset", item)} />
+        )}
+        {layers.FDP && (
+          <PointMarkers items={networkAssets.filter((asset) => asset.assetType === "FDP")} icon={markerIcons.fdp} popup={(item) => assetPopup("asset", item)} />
+        )}
+        {layers.CPE && (
+          <PointMarkers items={networkAssets.filter((asset) => asset.assetType === "CPE")} icon={markerIcons.cpe} popup={(item) => assetPopup("asset", item)} />
+        )}
+        {layers.FPOI && (
+          <PointMarkers items={networkAssets.filter((asset) => asset.assetType === "FPOI")} icon={markerIcons.fpoi} popup={(item) => assetPopup("asset", item)} />
+        )}
+        {layers["Depth Point"] && (
+          <PointMarkers items={pitCoordinate} icon={markerIcons.depthPoint} popup={(item) => assetPopup("depthPoint", item)} />
+        )}
+        {landbaseData.map((item) => {
+          const layerId = landbaseLayerId(item.layerName);
+          if (!layerId || !landbaseVisible[layerId] || !Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) {
+            return null;
+          }
+          return (
+            <Marker
+              key={item._id}
+              position={[item.latitude, item.longitude]}
+              icon={iconUrls[layerId] ? backendIcon(iconUrls[layerId]) : letterIcon("L", "#6B5FCF", "rgba(107, 95, 207, 0.6)")}
+            >
+              <Popup maxWidth={320}>{assetPopup("landbase", item)}</Popup>
+            </Marker>
+          );
+        })}
+
         {/* Manhole Markers with Summary Popups */}
         {layers.Manhole && manholeData.map((manhole) => (
           <Marker
             key={manhole._id}
             position={[manhole.pit.latitude, manhole.pit.longitude]}
-            icon={L.divIcon({
-              html: `<div style="width: 28px; height: 28px; background: #35f5ff; border: 3px solid white; border-radius: 50%; box-shadow: 0 0 15px rgba(53, 245, 255, 0.7); display: flex; align-items: center; justify-content: center; font-size: 12px; color: white; font-weight: bold;">M</div>`,
-              className: "pit-marker",
-              iconSize: [28, 28],
-              iconAnchor: [14, 14],
-            })}
+            icon={markerIcons.manhole}
           >
             <Popup maxWidth={320}>
               <ManholeSummaryPopup manhole={manhole} onMoreClick={handleManholeMoreClick} />
@@ -629,7 +800,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                   [ofc.endManholePit.latitude, ofc.endManholePit.longitude]
                 ]}
                 pathOptions={{
-                  color: '#2563eb',
+                  color: OFC_LINE_COLOR,
                   weight: 3,
                   opacity: 0.8,
                   dashArray: '5, 10'
@@ -639,12 +810,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
               {/* Start Point Marker */}
               <Marker
                 position={[ofc.startManholePit.latitude, ofc.startManholePit.longitude]}
-                icon={L.divIcon({
-                  html: `<div style="width: 24px; height: 24px; background: #10b981; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 10px rgba(16, 185, 129, 0.7); display: flex; align-items: center; justify-content: center; font-size: 10px; color: white; font-weight: bold;">S</div>`,
-                  className: "ofc-marker",
-                  iconSize: [24, 24],
-                  iconAnchor: [12, 12],
-                })}
+                icon={markerIcons.ofcStart}
               >
                 <Popup maxWidth={320}>
                   <div className="text-sm">
@@ -660,12 +826,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
               {/* End Point Marker */}
               <Marker
                 position={[ofc.endManholePit.latitude, ofc.endManholePit.longitude]}
-                icon={L.divIcon({
-                  html: `<div style="width: 24px; height: 24px; background: #ef4444; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 10px rgba(239, 68, 68, 0.7); display: flex; align-items: center; justify-content: center; font-size: 10px; color: white; font-weight: bold;">O</div>`,
-                  className: "ofc-marker",
-                  iconSize: [24, 24],
-                  iconAnchor: [12, 12],
-                })}
+                icon={markerIcons.ofcEnd}
               >
                 <Popup maxWidth={320}>
                   <div className="text-sm">
@@ -702,7 +863,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                   ...coord
                 ]}
                 pathOptions={{
-                  color: selectedTrenchId === trench._id ? '#dc2626' : '#f59e0b',
+                  color: selectedTrenchId === trench._id ? '#dc2626' : TRENCH_LINE_COLOR,
                   weight: 4,
                   opacity: 0.9,
                   dashArray: '10, 5'
@@ -721,12 +882,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
 
               <Marker
                 position={[trench.startPit.latitude, trench.startPit.longitude]}
-                icon={L.divIcon({
-                  html: `<div style="width: 26px; height: 26px; background: #059669; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 12px rgba(5, 150, 105, 0.8); display: flex; align-items: center; justify-content: center; font-size: 11px; color: white; font-weight: bold;">P</div>`,
-                  className: "trench-marker",
-                  iconSize: [26, 26],
-                  iconAnchor: [13, 13],
-                })}
+                icon={markerIcons.trenchStart}
               >
                 <Popup maxWidth={320}>
                   <PitSummaryPopup
@@ -739,12 +895,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
 
               <Marker
                 position={[trench.endPit.latitude, trench.endPit.longitude]}
-                icon={L.divIcon({
-                  html: `<div style="width: 26px; height: 26px; background: #dc2626; border: 2px solid white; border-radius: 50%; box-shadow: 0 0 12px rgba(220, 38, 38, 0.8); display: flex; align-items: center; justify-content: center; font-size: 11px; color: white; font-weight: bold;">P</div>`,
-                  className: "trench-marker",
-                  iconSize: [26, 26],
-                  iconAnchor: [13, 13],
-                })}
+                icon={markerIcons.trenchEnd}
               >
                 <Popup maxWidth={320}>
                   <PitSummaryPopup
@@ -784,12 +935,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
           <Marker
             key={coupler._id}
             position={[coupler.pit.latitude, coupler.pit.longitude]}
-            icon={L.divIcon({
-              html: `<div style="width: 28px; height: 28px; background: #f59e0b; border: 3px solid white; border-radius: 50%; box-shadow: 0 0 15px rgba(245, 158, 11, 0.7); display: flex; align-items: center; justify-content: center; font-size: 12px; color: white; font-weight: bold;">C</div>`,
-              className: "coupler-marker",
-              iconSize: [28, 28],
-              iconAnchor: [14, 14],
-            })}
+            icon={markerIcons.coupler}
           >
             <Popup maxWidth={320}>
               <CouplerSummaryPopup coupler={coupler} onMoreClick={handleCouplerMoreClick} />
@@ -802,12 +948,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
           <Marker
             key={blowingManhole._id}
             position={[blowingManhole.latitude, blowingManhole.longitude]}
-            icon={L.divIcon({
-              html: `<div style="width: 28px; height: 28px; background: linear-gradient(135deg, #ff6b35, #f7931e); border: 3px solid white; border-radius: 50%; box-shadow: 0 0 15px rgba(255, 107, 53, 0.8); display: flex; align-items: center; justify-content: center; font-size: 12px; color: white; font-weight: bold;">B</div>`,
-              className: "blowing-manhole-marker",
-              iconSize: [28, 28],
-              iconAnchor: [14, 14],
-            })}
+            icon={markerIcons.blowingManhole}
           >
             <Popup maxWidth={320}>
               <BlowingSummaryPopup blowingManhole={blowingManhole} onMoreClick={handleBlowingManholeMoreClick} />

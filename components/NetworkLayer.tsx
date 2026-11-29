@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, ChevronRight, CheckCircle2 } from "lucide-react";
 import { useAuth } from "@/context/contextProvider";
+import { useMapIcons } from "@/hooks/useMapIcons";
 
 /* ---------- Reusable Checkbox ---------- */
 interface TitleCheckBoxProps {
@@ -33,13 +34,13 @@ const TitleCheckBox: React.FC<TitleCheckBoxProps> = ({
           e.stopPropagation();
           onChange(!checked);
         }}
-        className={`relative flex items-center justify-center w-5 h-5 rounded-[6px] border-2 transition-all duration-200 ${
+        className={`relative shrink-0 flex items-center justify-center w-4 h-4 rounded-[4px] border-2 transition-all duration-200 ${
           checked
             ? "bg-blue-600 border-blue-600"
             : "border-gray-300 bg-white group-hover:border-blue-400"
         }`}
       >
-        {checked && <CheckCircle2 className="w-4 h-4 text-white" />}
+        {checked && <CheckCircle2 className="w-3 h-3 text-white" />}
       </div>
 
       {title && (
@@ -52,10 +53,17 @@ const TitleCheckBox: React.FC<TitleCheckBoxProps> = ({
 };
 
 /* ---------- Types ---------- */
-type SectionKey = "structure1";
+type SectionKey = "structure1" | "layers" | "pointManagement";
+
+const SECTION_TITLES: Record<SectionKey, string> = {
+  structure1: "Network Infrastructure",
+  layers: "Layers",
+  pointManagement: "Point Management",
+};
 
 interface LayerItem {
   title: string;
+  iconKey: string;
   checked: boolean;
 }
 
@@ -64,18 +72,48 @@ type BodyType = Record<SectionKey, LayerItem[]>;
 /* ---------- Initial Data ---------- */
 const initialBody: BodyType = {
   structure1: [
-    { title: "PIT", checked: false },
-    { title: "Manhole", checked: false },
-    { title: "OFC", checked: false },
-    { title: "Trench", checked: false },
-    { title: "Coupler", checked: false },
-    { title: "blowingManholes", checked: false },
+    { title: "OFC", iconKey: "ofc", checked: false },
+    { title: "Trench", iconKey: "trench", checked: false },
+    { title: "PIT", iconKey: "pit", checked: false },
+    { title: "Manhole", iconKey: "manhole", checked: false },
+    { title: "blowingManholes", iconKey: "blowing-manhole", checked: false },
+    { title: "Pole", iconKey: "pole", checked: false },
+    { title: "Span", iconKey: "span", checked: false },
+    { title: "Loop", iconKey: "loop", checked: false },
+    { title: "Route Indicator", iconKey: "route-indicator", checked: false },
+  ],
+  layers: [
+    { title: "Splitter", iconKey: "splitter", checked: false },
+    { title: "Coupler", iconKey: "coupler", checked: false },
+    { title: "FDP", iconKey: "fdp", checked: false },
+    { title: "FDC", iconKey: "fdc", checked: false },
+    { title: "Rack", iconKey: "rack", checked: false },
+    { title: "Equipment", iconKey: "equipment", checked: false },
+    { title: "CPE", iconKey: "cpe", checked: false },
+  ],
+  pointManagement: [
+    { title: "GP", iconKey: "gp", checked: false },
+    { title: "FPOI", iconKey: "fpoi", checked: false },
+    { title: "P2P", iconKey: "p2p", checked: false },
+    { title: "Depth", iconKey: "depth", checked: false },
+    { title: "Depth Point", iconKey: "depth-point", checked: false },
+    { title: "Geo Tagged Video", iconKey: "geo-tagged-video", checked: false },
   ],
 };
+
+function LayerIndicator({ url }: { url?: string }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => setFailed(false), [url]);
+  if (!url || failed) {
+    return <span className="shrink-0 w-4 h-4 flex items-center justify-center"><span className="w-1.5 h-1.5 rounded-full bg-gray-300" /></span>;
+  }
+  return <img src={url} alt="" className="shrink-0 w-4 h-4 object-contain" onError={() => setFailed(true)} />;
+}
 
 /* ---------- Main Component ---------- */
 const NetworkLayer = () => {
   const { layers, toggleLayer } = useAuth();
+  const iconUrls = useMapIcons();
   const pathname = usePathname();
   const router = useRouter();
 
@@ -86,7 +124,9 @@ const NetworkLayer = () => {
   };
 
   const [expanded, setExpanded] = useState<Record<SectionKey, boolean>>({
-    structure1: true,
+    structure1: false,
+    layers: false,
+    pointManagement: false,
   });
 
   const toggleSection = (section: SectionKey) => {
@@ -97,17 +137,22 @@ const NetworkLayer = () => {
   };
 
   // Create dynamic body based on context layers
-  const body: BodyType = {
-    structure1: initialBody.structure1.map((item) => ({
+  const withLayerState = (items: LayerItem[]) =>
+    items.map((item) => ({
       ...item,
       checked: Boolean(layers[item.title as keyof typeof layers]),
-    })),
+    }));
+
+  const body: BodyType = {
+    structure1: withLayerState(initialBody.structure1),
+    layers: withLayerState(initialBody.layers),
+    pointManagement: withLayerState(initialBody.pointManagement),
   };
 
   return (
     <div className="w-full">
       <div className="w-full">
-        <div className="space-y-2">
+        <div className="space-y-1">
           {(Object.entries(body) as [SectionKey, LayerItem[]][]).map(
             ([key, items]) => {
               const isExpanded = expanded[key];
@@ -118,52 +163,49 @@ const NetworkLayer = () => {
                 <div key={key}>
                   {/* Section Header */}
                   <div
-                    className="flex items-center justify-between px-2 py-2 cursor-pointer bg-[#f6f7f9] hover:bg-[#eef0f4] rounded-[6px]"
+                    className="flex items-center justify-between gap-2 px-2 py-1.5 cursor-pointer bg-[#f6f7f9] hover:bg-[#eef0f4] rounded-[6px]"
                     onClick={() => toggleSection(key)}
                   >
-                    <div
-                      className="flex items-center gap-2"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <TitleCheckBox
-                        title={
-                          <span className="font-bold text-sm text-gray-800">
-                            {key.replace("structure", "Structure ")}
-                          </span>
-                        }
-                        checked={allChecked}
-                        onChange={(checked) => {
-                          items.forEach((item) =>
-                            toggleLayer(item.title, checked)
-                          );
-                          openMap();
-                        }}
-                      />
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span onClick={(e) => e.stopPropagation()} title="Select all">
+                        <TitleCheckBox
+                          checked={allChecked}
+                          onChange={(checked) => {
+                            items.forEach((item) =>
+                              toggleLayer(item.title, checked)
+                            );
+                            openMap();
+                          }}
+                        />
+                      </span>
+                      <span className="block truncate whitespace-nowrap text-[13px] font-medium tracking-[0.01em] text-gray-800 select-none">
+                        {SECTION_TITLES[key]}
+                      </span>
 
                       {someChecked && (
-                        <div className="w-2 h-2 rounded-full bg-blue-400 animate-pulse" />
+                        <div className="shrink-0 w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
                       )}
                     </div>
 
-                    <div className="flex items-center text-gray-400">
-                      <span className="text-[10px] mr-2 font-medium bg-white px-2 py-0.5 rounded-[6px] border border-[#e6e8ee]">
+                    <div className="shrink-0 flex items-center text-gray-400">
+                      <span className="text-[10px] mr-1.5 font-medium tabular-nums text-gray-500 bg-white px-1.5 py-px rounded-[6px] border border-[#e6e8ee]">
                         {items.filter((i) => i.checked).length}/{items.length}
                       </span>
                       {isExpanded ? (
-                        <ChevronDown size={16} />
+                        <ChevronDown size={14} />
                       ) : (
-                        <ChevronRight size={16} />
+                        <ChevronRight size={14} />
                       )}
                     </div>
                   </div>
 
                   {/* Section Body */}
                   {isExpanded && (
-                    <div className="p-3 space-y-1.5">
+                    <div className="pl-3 pr-1 py-0.5">
                       {items.map((item, idx) => (
                         <div
                           key={idx}
-                          className={`px-2 py-1.5 rounded-[6px] transition-colors ${
+                          className={`px-2 py-[3px] rounded-[6px] transition-colors ${
                             item.checked
                               ? "bg-blue-50/30"
                               : "hover:bg-gray-50"
@@ -171,14 +213,17 @@ const NetworkLayer = () => {
                         >
                           <TitleCheckBox
                             title={
-                              <span
-                                className={`text-sm ${
-                                  item.checked
-                                    ? "text-blue-700 font-medium"
-                                    : "text-gray-600"
-                                }`}
-                              >
-                                {item.title == "blowingManholes" ? "Blowing Manholes" : item.title}
+                              <span className="flex items-center gap-2">
+                                <LayerIndicator url={iconUrls[item.iconKey]} />
+                                <span
+                                  className={`text-[13px] leading-5 ${
+                                    item.checked
+                                      ? "text-blue-700 font-medium"
+                                      : "text-gray-600"
+                                  }`}
+                                >
+                                  {item.title == "blowingManholes" ? "Blowing Manholes" : item.title}
+                                </span>
                               </span>
                             }
                             checked={item.checked}

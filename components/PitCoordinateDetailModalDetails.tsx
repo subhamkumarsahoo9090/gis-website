@@ -1,5 +1,8 @@
 "use client";
 
+import { MediaGallery } from "./MediaGallery";
+import { StoredRecord } from "./StoredRecord";
+
 interface PitCoordinateDetailModalDetailsProps {
   pitCoordinate: any;
   activeImageIndex: number;
@@ -27,6 +30,7 @@ export function PitCoordinateDetailModalDetails({
 }: PitCoordinateDetailModalDetailsProps) {
   return (
     <div className="space-y-6">
+      <StoredRecord data={pitCoordinate} />
       {/* Specifications Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-gradient-to-br from-emerald-50 to-emerald-100 p-4 rounded-xl border border-emerald-200">
@@ -317,105 +321,7 @@ export function PitCoordinateDetailModalDetails({
       </div>
 
       {/* Media Section */}
-      {(pitCoordinate.images?.length > 0 || pitCoordinate.videos?.length > 0) && (
-        <div className="space-y-6">
-          {/* Images */}
-          {pitCoordinate.images?.length > 0 && (
-            <div className="space-y-4">
-              <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clipRule="evenodd" />
-                </svg>
-                Images ({pitCoordinate.images.length})
-              </h3>
-              <div className="space-y-4">
-                {/* Main Image */}
-                <div className="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-100 aspect-video">
-                  <img
-                    src={pitCoordinate.images[activeImageIndex]}
-                    alt={`Main view ${activeImageIndex + 1}`}
-                    className="w-full h-full object-contain"
-                    onError={(e) => {
-                      e.currentTarget.src = 'https://via.placeholder.com/800x450?text=Image+Not+Found';
-                    }}
-                  />
-                  <div className="absolute bottom-4 left-4 bg-black/60 text-white px-3 py-1 rounded-full text-sm backdrop-blur-sm">
-                    {activeImageIndex + 1} / {pitCoordinate.images.length}
-                  </div>
-                </div>
-
-                {/* Thumbnails */}
-                {pitCoordinate.images.length > 1 && (
-                  <div className="flex space-x-2 overflow-x-auto pb-2">
-                    {pitCoordinate.images.map((img: string, idx: number) => (
-                      <button
-                        key={idx}
-                        onClick={() => setActiveImageIndex(idx)}
-                        className={`flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-all ${
-                          activeImageIndex === idx 
-                            ? 'border-emerald-600 ring-2 ring-emerald-300 ring-offset-2' 
-                            : 'border-gray-200 hover:border-emerald-400'
-                        }`}
-                      >
-                        <img
-                          src={img}
-                          alt={`Thumb ${idx + 1}`}
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            e.currentTarget.src = 'https://via.placeholder.com/100?text=Image';
-                          }}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Videos */}
-          {pitCoordinate.videos?.length > 0 && (
-            <div className="space-y-4">
-              <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
-                </svg>
-                Videos ({pitCoordinate.videos.length})
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {pitCoordinate.videos.map((video: string, idx: number) => (
-                  <div key={idx} className="relative rounded-xl overflow-hidden border border-gray-200">
-                    <video
-                      src={video}
-                      controls
-                      className="w-full h-48 object-cover"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                        const parent = e.currentTarget.parentElement;
-                        if (parent) {
-                          parent.innerHTML = `
-                            <div class="w-full h-48 flex items-center justify-center bg-gray-100">
-                              <div class="text-center">
-                                <svg class="w-12 h-12 text-gray-400 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                </svg>
-                                <p class="text-sm text-gray-600">Video not available</p>
-                              </div>
-                            </div>
-                          `;
-                        }
-                      }}
-                    />
-                    <div className="absolute top-2 right-2 bg-black/60 text-white px-2 py-1 rounded text-xs backdrop-blur-sm">
-                      Video {idx + 1}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      <MediaGallery images={pitCoordinate.images} videos={pitCoordinate.videos} title={"Pit coordinate media"} />
     </div>
   );
 }

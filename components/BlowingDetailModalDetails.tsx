@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { MediaGallery } from "./MediaGallery";
+import { StoredRecord } from "./StoredRecord";
 
 interface Landmark {
   name?: string;
@@ -83,6 +85,7 @@ export function BlowingDetailModalDetails({
 
   return (
     <div className="space-y-6">
+      <StoredRecord data={blowingManhole} />
       {/* Specifications Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-xl border border-orange-200">
@@ -171,7 +174,7 @@ export function BlowingDetailModalDetails({
 
                   {/* Hierarchy Visualization */}
                   <div className="space-y-4">
-                    {/* Region Level */}
+                    {/* State Level */}
                     <div className="flex items-center gap-3">
                       <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-blue-500 to-cyan-500 flex items-center justify-center">
                         <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -179,7 +182,7 @@ export function BlowingDetailModalDetails({
                         </svg>
                       </div>
                       <div className="flex-1">
-                        <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Region</div>
+                        <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold">State</div>
                         <div className="font-semibold text-gray-800">{blockInfo.region?.name || 'N/A'}</div>
                       </div>
                     </div>
@@ -187,7 +190,7 @@ export function BlowingDetailModalDetails({
                     {/* Connector Line */}
                     <div className="ml-4 pl-3 border-l-2 border-dashed border-gray-300 h-4"></div>
 
-                    {/* Province Level */}
+                    {/* District Level */}
                     <div className="flex items-center gap-3">
                       <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-green-500 to-emerald-500 flex items-center justify-center">
                         <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -195,7 +198,7 @@ export function BlowingDetailModalDetails({
                         </svg>
                       </div>
                       <div className="flex-1">
-                        <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Province</div>
+                        <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold">District</div>
                         <div className="font-semibold text-gray-800">{blockInfo.province?.name || 'N/A'}</div>
                       </div>
                     </div>
@@ -485,73 +488,7 @@ export function BlowingDetailModalDetails({
       </div>
 
       {/* Media Section */}
-      {(blowingManhole.images?.length > 0 || blowingManhole.videos?.length > 0) && (
-        <div className="space-y-6">
-          {/* Images */}
-          {blowingManhole.images?.length > 0 && (
-            <div className="space-y-4">
-              <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clipRule="evenodd" />
-                </svg>
-                Images ({blowingManhole.images.length})
-              </h3>
-              <div className="space-y-4">
-                {/* Thumbnails */}
-                {blowingManhole.images.length > 1 && (
-                  <div className="flex space-x-2 overflow-x-auto pb-2">
-                    {blowingManhole.images.map((img: string, idx: number) => (
-                      <button
-                        key={idx}
-                        onClick={() => setActiveImageIndex(idx)}
-                        className={`flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-all ${activeImageIndex === idx ? 'border-orange-600 ring-2 ring-orange-300 ring-offset-2' : 'border-gray-200 hover:border-orange-400'}`}
-                      >
-                        <img
-                          src={img}
-                          alt={`Thumb ${idx + 1}`}
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            e.currentTarget.src = 'https://via.placeholder.com/100?text=Image';
-                          }}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Videos */}
-          {blowingManhole.videos?.length > 0 && (
-            <div className="space-y-4">
-              <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
-                </svg>
-                Videos ({blowingManhole.videos.length})
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {blowingManhole.videos.map((video: any, idx: number) => (
-                  <div key={idx} className="relative rounded-xl overflow-hidden border border-gray-200">
-                    <video
-                      src={video}
-                      controls
-                      className="w-full h-48 object-cover"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                    />
-                    <div className="absolute top-2 right-2 bg-black/60 text-white px-2 py-1 rounded text-xs backdrop-blur-sm">
-                      Video {idx + 1}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      <MediaGallery images={blowingManhole.images} videos={blowingManhole.videos} title={"Blowing manhole media"} />
     </div>
   );
 }

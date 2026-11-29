@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { MediaGallery } from "./MediaGallery";
+import { StoredRecord } from "./StoredRecord";
 
 interface OfcDetailModalDetailsProps {
   ofc: any;
@@ -9,6 +11,7 @@ export function OfcDetailModalDetails({
 }: OfcDetailModalDetailsProps) {
   return (
     <div className="space-y-6">
+      <StoredRecord data={ofc} />
       {/* Specifications Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-xl border border-blue-200">
@@ -125,127 +128,27 @@ export function OfcDetailModalDetails({
         </div>
       </div>
 
+      <MediaGallery images={ofc.images} videos={ofc.videos} title="OFC media" />
+
       {/* Media Section */}
-      {(ofc.startManholePit?.images?.length > 0 || ofc.startManholePit?.videos?.length > 0 ||
-        ofc.endManholePit?.images?.length > 0 || ofc.endManholePit?.videos?.length > 0) && (
+      {((ofc.startManholePit?.images?.length > 0 || ofc.startManholePit?.videos?.length > 0) || (ofc.endManholePit?.images?.length > 0 || ofc.endManholePit?.videos?.length > 0)) && (
         <div className="space-y-6">
-          {/* Start Point Media */}
           {(ofc.startManholePit?.images?.length > 0 || ofc.startManholePit?.videos?.length > 0) && (
-            <div className="space-y-4">
+            <div className="space-y-3">
               <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                <svg className="w-5 h-5 text-green-600" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                </svg>
+                <span className="w-2 h-2 rounded-full bg-green-500" />
                 Start Point Media
               </h3>
-
-              {/* Start Point Images */}
-              {ofc.startManholePit?.images?.length > 0 && (
-                <div className="space-y-2">
-                  <h4 className="font-semibold text-gray-700">Images ({ofc.startManholePit.images.length})</h4>
-                  <div className="flex space-x-2 overflow-x-auto pb-2">
-                    {ofc.startManholePit.images.map((img: string, idx: number) => (
-                      <div
-                        key={idx}
-                        className="flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 border-gray-200"
-                      >
-                        <img
-                          src={img}
-                          alt={`Start Point Image ${idx + 1}`}
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            e.currentTarget.src = 'https://via.placeholder.com/100?text=Image';
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Start Point Videos */}
-              {ofc.startManholePit?.videos?.length > 0 && (
-                <div className="space-y-2">
-                  <h4 className="font-semibold text-gray-700">Videos ({ofc.startManholePit.videos.length})</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {ofc.startManholePit.videos.map((video: any, idx: number) => (
-                      <div key={idx} className="relative rounded-xl overflow-hidden border border-gray-200">
-                        <video
-                          src={video}
-                          controls
-                          className="w-full h-32 object-cover"
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                          }}
-                        />
-                        <div className="absolute top-2 right-2 bg-black/60 text-white px-2 py-1 rounded text-xs backdrop-blur-sm">
-                          Video {idx + 1}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <MediaGallery compact images={ofc.startManholePit?.images} videos={ofc.startManholePit?.videos} title="OFC start point media" />
             </div>
           )}
-
-          {/* End Point Media */}
           {(ofc.endManholePit?.images?.length > 0 || ofc.endManholePit?.videos?.length > 0) && (
-            <div className="space-y-4">
+            <div className="space-y-3">
               <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                <svg className="w-5 h-5 text-red-600" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                </svg>
+                <span className="w-2 h-2 rounded-full bg-red-500" />
                 End Point Media
               </h3>
-
-              {/* End Point Images */}
-              {ofc.endManholePit?.images?.length > 0 && (
-                <div className="space-y-2">
-                  <h4 className="font-semibold text-gray-700">Images ({ofc.endManholePit.images.length})</h4>
-                  <div className="flex space-x-2 overflow-x-auto pb-2">
-                    {ofc.endManholePit.images.map((img: string, idx: number) => (
-                      <div
-                        key={idx}
-                        className="flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 border-gray-200"
-                      >
-                        <img
-                          src={img}
-                          alt={`End Point Image ${idx + 1}`}
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            e.currentTarget.src = 'https://via.placeholder.com/100?text=Image';
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* End Point Videos */}
-              {ofc.endManholePit?.videos?.length > 0 && (
-                <div className="space-y-2">
-                  <h4 className="font-semibold text-gray-700">Videos ({ofc.endManholePit.videos.length})</h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {ofc.endManholePit.videos.map((video: any, idx: number) => (
-                      <div key={idx} className="relative rounded-xl overflow-hidden border border-gray-200">
-                        <video
-                          src={video}
-                          controls
-                          className="w-full h-32 object-cover"
-                          onError={(e) => {
-                            e.currentTarget.style.display = 'none';
-                          }}
-                        />
-                        <div className="absolute top-2 right-2 bg-black/60 text-white px-2 py-1 rounded text-xs backdrop-blur-sm">
-                          Video {idx + 1}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+              <MediaGallery compact images={ofc.endManholePit?.images} videos={ofc.endManholePit?.videos} title="OFC end point media" />
             </div>
           )}
         </div>

@@ -2,8 +2,19 @@
 
 import React, { createContext, useContext, useState, ReactNode, Dispatch, SetStateAction } from "react";
 
+export interface MapFocus {
+  id: string;
+  label: string;
+  bounds: [[number, number], [number, number]];
+  geojson: any | null;
+  showBoundary: boolean;
+  requestedAt: number;
+}
+
 // 1️⃣ Define context type
 interface AppContextType {
+  mapFocus: MapFocus | null;
+  setMapFocus: Dispatch<SetStateAction<MapFocus | null>>;
   layers: {
     PIT: boolean;
     Manhole: boolean;
@@ -11,8 +22,26 @@ interface AppContextType {
     Trench: boolean;
     Coupler: boolean;
     blowingManholes: boolean;
+    Rack: boolean;
+    "Geo Tagged Video": boolean;
+    Splitter: boolean;
+    Pole: boolean;
+    Span: boolean;
+    GP: boolean;
+    "Route Indicator": boolean;
+    CPE: boolean;
+    FDP: boolean;
+    FDC: boolean;
+    FPOI: boolean;
+    Depth: boolean;
+    Equipment: boolean;
+    Loop: boolean;
+    "Depth Point": boolean;
+    P2P: boolean;
   };
   toggleLayer: (layerName: string, checked: boolean) => void;
+  landbaseVisible: Record<string, boolean>;
+  setLandbaseVisible: Dispatch<SetStateAction<Record<string, boolean>>>;
   pitUpdateFlag: boolean;
   manholeUpdateFlag: boolean;
   ofcUpdateFlag: boolean;
@@ -40,7 +69,23 @@ export const AppContextProvider = ({ children }: { children: ReactNode }) => {
     OFC: false,
     Trench: false,
     Coupler: false,
-    blowingManholes: false
+    blowingManholes: false,
+    Rack: false,
+    "Geo Tagged Video": false,
+    Splitter: false,
+    Pole: false,
+    Span: false,
+    GP: false,
+    "Route Indicator": false,
+    CPE: false,
+    FDP: false,
+    FDC: false,
+    FPOI: false,
+    Depth: false,
+    Equipment: false,
+    Loop: false,
+    "Depth Point": false,
+    P2P: false,
   });
   const [pitUpdateFlag, setPitUpdateFlag] = useState(false);
   const [manholeUpdateFlag, setManholeUpdateFlag] = useState(false);
@@ -49,6 +94,8 @@ export const AppContextProvider = ({ children }: { children: ReactNode }) => {
   const [couplerUpdateFlag, setCouplerUpdateFlag] = useState(false);
   const [pitCoordinateUpdateFlag, setPitCoordinateUpdateFlag ] = useState(false);
   const [blowingManholesUpdateFlag, setBlowingManholesUpdateFlag] = useState(false);
+  const [mapFocus, setMapFocus] = useState<MapFocus | null>(null);
+  const [landbaseVisible, setLandbaseVisible] = useState<Record<string, boolean>>({});
   
   const toggleLayer = (layerName: string, checked: boolean) => {
     setLayers(prev => ({
@@ -59,6 +106,8 @@ export const AppContextProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <AppContext.Provider value={{
+      mapFocus,
+      setMapFocus,
       layers,
       toggleLayer,
       pitUpdateFlag,
@@ -74,7 +123,9 @@ export const AppContextProvider = ({ children }: { children: ReactNode }) => {
       pitCoordinateUpdateFlag,
       setPitCoordinateUpdateFlag,
       blowingManholesUpdateFlag,
-      setBlowingManholesUpdateFlag
+      setBlowingManholesUpdateFlag,
+      landbaseVisible,
+      setLandbaseVisible,
     }}>
       {children}
     </AppContext.Provider>

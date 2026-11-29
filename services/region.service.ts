@@ -52,6 +52,30 @@ interface CreateLocationPayload {
   blockId: string;
 }
 
+export interface Ring {
+  _id: string;
+  name: string;
+  block: string;
+  gpNames: string[];
+  details: string[];
+}
+
+interface CreateRingPayload {
+  name: string;
+  blockId: string;
+  gpNames?: string[];
+}
+
+interface RingResponse {
+  success: boolean;
+  data: Ring;
+}
+
+interface RingsResponse {
+  success: boolean;
+  data: Ring[];
+}
+
 interface GetRegionsResponse {
   success: boolean;
   count: number;
@@ -128,6 +152,18 @@ class RegionService {
   getAllInfoByBlockcode(blockcode: string) {
     console.log("RegionService.getAllInfoByBlockcode called with blockcode:", blockcode);
     return api.get<AllInfoByBlockcodeResponse>(API_ROUTES.ALL_INFO_BY_BLOCKCODE(blockcode));
+  }
+
+  getRingsByBlock(blockId: string) {
+    return api.get<RingsResponse>(API_ROUTES.RINGS_BY_BLOCK(blockId));
+  }
+
+  createRing(payload: CreateRingPayload) {
+    return api.post<RingResponse>(API_ROUTES.RINGS, payload);
+  }
+
+  addGpToRing(ringId: string, name: string) {
+    return api.post<RingResponse>(API_ROUTES.RING_GPS(ringId), { name });
   }
 
 }

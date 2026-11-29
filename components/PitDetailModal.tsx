@@ -288,7 +288,7 @@ const {pitUpdateFlag,setPitUpdateFlag}=useAuth();
       <button
         type="button"
         aria-label="Close details"
-        className="absolute inset-0 bg-black/40"
+        className="absolute inset-0 bg-slate-900/60 backdrop-blur-[4px] pit-backdrop"
         onClick={onClose}
       />
       <div className="absolute top-0 right-0 h-full bg-white border-l border-[#e6e8ee] shadow-xl flex flex-col pit-drawer" style={{ width: "40vw" }}>
@@ -298,21 +298,34 @@ const {pitUpdateFlag,setPitUpdateFlag}=useAuth();
             to { transform: translateX(0); }
           }
           .pit-drawer { animation: pit-drawer-in 0.28s ease-out; }
+          @keyframes pit-backdrop-in {
+            from { opacity: 0; }
+            to { opacity: 1; }
+          }
+          .pit-backdrop { animation: pit-backdrop-in 0.28s ease-out; }
         `}</style>
-        <div className="px-4 py-3 border-b border-[#eef0f3] bg-white">
-          <div className="flex items-start justify-between gap-2">
+        <div className="h-1 bg-gradient-to-r from-[#6B5FCF] via-indigo-500 to-sky-400" />
+        <div className="px-4 py-3 border-b border-[#eef0f3] bg-gradient-to-b from-[#f5f3ff] to-white">
+          <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <h2 className="text-base font-semibold text-gray-900 truncate">
-                {isEditing ? `Edit: ${pit.name}` : pit.name}
-              </h2>
-              <p className="text-xs text-gray-500 mt-0.5 break-all">
-                Pit ID: {pit._id?.slice(-8) || "N/A"} · Block: {pit.blockcode || "N/A"}
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-semibold text-gray-900 truncate">
+                  {isEditing ? `Edit: ${pit.name}` : pit.name}
+                </h2>
+                <span className="shrink-0 px-2 py-0.5 rounded-[6px] text-[10px] font-semibold uppercase tracking-wide bg-[#6B5FCF]/10 text-[#6B5FCF]">
+                  Pit
+                </span>
+              </div>
+              <p className="text-xs text-gray-500 mt-0.5 truncate">
+                {isEditing
+                  ? "Update pit specifications, block assignment and features"
+                  : "View pit specifications, location, features and media"}
               </p>
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="shrink-0 text-gray-500 hover:text-gray-800 p-1 rounded-[6px] hover:bg-white"
+              className="shrink-0 text-gray-500 hover:text-gray-800 p-1.5 rounded-[6px] hover:bg-white hover:shadow-sm hover:rotate-90 transition-all duration-200"
               aria-label="Close"
             >
               <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -353,30 +366,17 @@ const {pitUpdateFlag,setPitUpdateFlag}=useAuth();
           )}
         </div>
 
-        <div className="px-4 py-2 border-t border-[#eef0f3] bg-[#f6f7f9] flex gap-2">
-          <button
-            type="button"
-            onClick={() => { setActiveTab("details"); setIsEditing(false); }}
-            className={`h-8 px-3 text-sm font-semibold rounded-[6px] ${
-              activeTab === "details"
-                ? "bg-[#6B5FCF] text-white"
-                : "bg-white text-gray-700 border border-[#e6e8ee]"
-            }`}
-          >
-            Details
-          </button>
-          <button
-            type="button"
-            onClick={() => { setActiveTab("edit"); setIsEditing(true); }}
-            className={`h-8 px-3 text-sm font-semibold rounded-[6px] ${
-              activeTab === "edit"
-                ? "bg-[#6B5FCF] text-white"
-                : "bg-white text-gray-700 border border-[#e6e8ee]"
-            }`}
-          >
-            Edit
-          </button>
-        </div>
+        {activeTab === "details" && (
+          <div className="px-4 py-2.5 border-t border-[#eef0f3] bg-[#f6f7f9] flex items-center justify-end">
+            <button
+              type="button"
+              onClick={() => { setActiveTab("edit"); setIsEditing(true); }}
+              className="h-9 px-4 text-sm font-semibold rounded-[6px] text-white bg-gradient-to-r from-[#6B5FCF] to-indigo-500 shadow-md shadow-indigo-200 hover:from-[#5a4fbf] hover:to-indigo-600 transition-all duration-200"
+            >
+              Modify Details
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

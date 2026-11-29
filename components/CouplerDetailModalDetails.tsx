@@ -1,5 +1,8 @@
 "use client";
 
+import { MediaGallery } from "./MediaGallery";
+import { StoredRecord } from "./StoredRecord";
+
 interface CouplerDetailModalDetailsProps {
   coupler: any;
   activeImageIndex: number;
@@ -23,6 +26,7 @@ export function CouplerDetailModalDetails({
 }: CouplerDetailModalDetailsProps) {
   return (
     <div className="space-y-6">
+      <StoredRecord data={coupler} />
       {/* Specifications Grid */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
         <div className="bg-gradient-to-br from-amber-50 to-amber-100 p-4 rounded-xl border border-amber-200">
@@ -173,88 +177,7 @@ export function CouplerDetailModalDetails({
       </div>
 
       {/* Media Section */}
-      {(coupler.images?.length > 0 || coupler.videos?.length > 0) && (
-        <div className="space-y-6">
-          {/* Images */}
-          {coupler.images?.length > 0 && (
-            <div className="space-y-4">
-              <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clipRule="evenodd" />
-                </svg>
-                Images ({coupler.images.length})
-              </h3>
-              <div className="space-y-4">
-                {/* Main Image */}
-                <div className="relative rounded-xl overflow-hidden border border-gray-300 bg-gray-100 aspect-video">
-                  <img
-                    src={coupler.images[activeImageIndex]}
-                    alt={`Main ${activeImageIndex + 1}`}
-                    className="w-full h-full object-contain"
-                    onError={(e) => {
-                      e.currentTarget.src = 'https://via.placeholder.com/800x450?text=Image+Not+Found';
-                    }}
-                  />
-                  <div className="absolute bottom-4 right-4 bg-black/60 text-white px-3 py-1 rounded-full text-sm backdrop-blur-sm">
-                    {activeImageIndex + 1} / {coupler.images.length}
-                  </div>
-                </div>
-                
-                {/* Thumbnails */}
-                {coupler.images.length > 1 && (
-                  <div className="flex space-x-2 overflow-x-auto pb-2">
-                    {coupler.images.map((img: string, idx: number) => (
-                      <button
-                        key={idx}
-                        onClick={() => setActiveImageIndex(idx)}
-                        className={`flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-all ${activeImageIndex === idx ? 'border-amber-600 ring-2 ring-amber-300 ring-offset-2' : 'border-gray-200 hover:border-amber-400'}`}
-                      >
-                        <img
-                          src={img}
-                          alt={`Thumb ${idx + 1}`}
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            e.currentTarget.src = 'https://via.placeholder.com/100?text=Image';
-                          }}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* Videos */}
-          {coupler.videos?.length > 0 && (
-            <div className="space-y-4">
-              <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
-                </svg>
-                Videos ({coupler.videos.length})
-              </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {coupler.videos.map((video: any, idx: number) => (
-                  <div key={idx} className="relative rounded-xl overflow-hidden border border-gray-200">
-                    <video
-                      src={video}
-                      controls
-                      className="w-full h-48 object-cover"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                    />
-                    <div className="absolute top-2 right-2 bg-black/60 text-white px-2 py-1 rounded text-xs backdrop-blur-sm">
-                      Video {idx + 1}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      <MediaGallery images={coupler.images} videos={coupler.videos} title={"Coupler media"} />
     </div>
   );
 }

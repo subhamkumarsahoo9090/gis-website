@@ -246,7 +246,7 @@ export function PitSummaryPopup({ pit, onMoreClick, caption }: PitSummaryPopupPr
           onClick={() => onMoreClick(pit)}
           className="flex-1 h-8 px-2 text-sm font-semibold text-white bg-[#6B5FCF] rounded-[6px] hover:bg-[#5D4FBF]"
         >
-          Details
+          View Detail
         </button>
       </div>
     </div>

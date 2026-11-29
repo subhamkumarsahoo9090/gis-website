@@ -108,7 +108,7 @@ export function BlowingDetailModalEdit({
 
               {/* Hierarchy Visualization */}
               <div className="space-y-4">
-                {/* Region Level */}
+                {/* State Level */}
                 <div className="flex items-center gap-3">
                   <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-blue-500 to-cyan-500 flex items-center justify-center">
                     <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -116,7 +116,7 @@ export function BlowingDetailModalEdit({
                     </svg>
                   </div>
                   <div className="flex-1">
-                    <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Region</div>
+                    <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold">State</div>
                     <div className="font-semibold text-gray-800">{editBlockInfo.region?.name || 'N/A'}</div>
                   </div>
                 </div>
@@ -124,7 +124,7 @@ export function BlowingDetailModalEdit({
                 {/* Connector Line */}
                 <div className="ml-4 pl-3 border-l-2 border-dashed border-gray-300 h-4"></div>
 
-                {/* Province Level */}
+                {/* District Level */}
                 <div className="flex items-center gap-3">
                   <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-green-500 to-emerald-500 flex items-center justify-center">
                     <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -132,7 +132,7 @@ export function BlowingDetailModalEdit({
                     </svg>
                   </div>
                   <div className="flex-1">
-                    <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Province</div>
+                    <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold">District</div>
                     <div className="font-semibold text-gray-800">{editBlockInfo.province?.name || 'N/A'}</div>
                   </div>
                 </div>

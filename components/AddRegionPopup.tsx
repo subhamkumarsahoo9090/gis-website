@@ -1,7 +1,17 @@
 "use client";
 import React, { useEffect, useState } from "react";
-import { MapPin, Globe, Building, Map, Save, Search } from "lucide-react";
-import { regionService } from "@/services/region.service";
+import { MapPin, Globe, Building, Map, Save, Search, CircleDot, Home } from "lucide-react";
+import { regionService, Ring } from "@/services/region.service";
+import { showErrorToast } from "@/utils/toast";
+
+const apiErrorMessage = (error: any, fallback: string) => {
+  const status = error?.response?.status;
+  if (status === 401) return "Your session has expired. Please log in again.";
+  if (status === 403) return "Only admins can do this.";
+  return error?.response?.data?.message || fallback;
+};
+
+const blockLabel = (block: any) => (block.name ? `${block.code} (${block.name})` : block.code);
 
 const fieldClass =
   "h-10 w-full px-3 text-sm border border-[#e6e8ee] rounded-[6px] bg-white outline-none focus:ring-2 focus:ring-[#6B5FCF]/25 focus:border-[#6B5FCF]";
@@ -17,6 +27,12 @@ function StatCard({ label, count, tone }: { label: string; count: number; tone: 
     </div>
   );
 }
+
+/** Returns the record created by a POST, whether the API wraps it in `data` or not. */
+const createdRecord = (response: any) => {
+  const record = response?.data?.data ?? response?.data;
+  return record && record._id ? record : null;
+};
 
 const AddRegionPopup = () => {
   const [activeSection, setActiveSection] = useState<string>("region");
@@ -56,6 +72,76 @@ const AddRegionPopup = () => {
   const [selectedBlock, setSelectedBlock] = useState("");
   const [query, setQuery] = useState("");
 
+  // Rings and GPs (shared block selection across both tabs)
+  const [ringBlockId, setRingBlockId] = useState("");
+  const [rings, setRings] = useState<Ring[]>([]);
+  const [loadingRings, setLoadingRings] = useState(false);
+  const [ringName, setRingName] = useState("");
+  const [ringGps, setRingGps] = useState("");
+  const [savingRing, setSavingRing] = useState(false);
+  const [selectedRingId, setSelectedRingId] = useState("");
+  const [gpName, setGpName] = useState("");
+  const [savingGp, setSavingGp] = useState(false);
+
+  useEffect(() => {
+    setSelectedRingId("");
+    if (!ringBlockId) {
+      setRings([]);
+      return;
+    }
+    let cancelled = false;
+    setLoadingRings(true);
+    regionService
+      .getRingsByBlock(ringBlockId)
+      .then((res) => {
+        if (!cancelled) setRings(res.data.data || []);
+      })
+      .catch((error) => {
+        console.error("Failed to fetch rings:", error);
+        if (!cancelled) setRings([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingRings(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [ringBlockId]);
+
+  const handleSaveRing = async () => {
+    if (!ringName.trim() || !ringBlockId || savingRing) return;
+    setSavingRing(true);
+    try {
+      const gpNames = ringGps.split(",").map((gp) => gp.trim()).filter(Boolean);
+      const response = await regionService.createRing({ name: ringName.trim(), blockId: ringBlockId, gpNames });
+      setRingName("");
+      setRingGps("");
+      const ring = createdRecord(response);
+      if (ring) setRings((prev) => [...prev, ring].sort((a, b) => a.name.localeCompare(b.name)));
+    } catch (error) {
+      console.error("Failed to save ring:", error);
+      showErrorToast(apiErrorMessage(error, "Couldn't save the ring."));
+    } finally {
+      setSavingRing(false);
+    }
+  };
+
+  const handleSaveGp = async () => {
+    if (!gpName.trim() || !selectedRingId || savingGp) return;
+    setSavingGp(true);
+    try {
+      const response = await regionService.addGpToRing(selectedRingId, gpName.trim());
+      setGpName("");
+      const ring = createdRecord(response);
+      if (ring) setRings((prev) => prev.map((r) => (r._id === ring._id ? ring : r)));
+    } catch (error) {
+      console.error("Failed to save GP:", error);
+      showErrorToast(apiErrorMessage(error, "Couldn't save the GP."));
+    } finally {
+      setSavingGp(false);
+    }
+  };
+
   useEffect(() => {
     fetchRegions();
     fetchAllProvinces();
@@ -93,12 +179,14 @@ const AddRegionPopup = () => {
   };
 
   const handleSaveRegion = async () => {
-    if (!regionName.trim()) return;
+    if (!regionName.trim() || savingRegion) return;
     setSavingRegion(true);
     try {
-      await regionService.createRegion({ name: regionName.trim() });
+      const response = await regionService.createRegion({ name: regionName.trim() });
       setRegionName("");
-      await fetchRegions(); // Refresh the list
+      const region = createdRecord(response);
+      if (region) setRegions((prev) => [...prev, region]);
+      else await fetchRegions();
     } catch (error) {
       console.error("Failed to save region:", error);
     } finally {
@@ -119,13 +207,18 @@ const AddRegionPopup = () => {
   };
 
   const handleSaveProvince = async () => {
-    if (!provinceName.trim() || !selectedRegion) return;
+    if (!provinceName.trim() || !selectedRegion || savingProvince) return;
     setSavingProvince(true);
     try {
-      await regionService.createProvince({ name: provinceName.trim(), regionId: selectedRegion });
+      const response = await regionService.createProvince({ name: provinceName.trim(), regionId: selectedRegion });
       setProvinceName("");
-      await fetchProvincesByRegion(selectedRegion); // Refresh the list
-      await fetchAllProvinces(); // Refresh all provinces
+      const province = createdRecord(response);
+      if (province) {
+        setProvinces((prev) => [...prev, province]);
+        setAllProvinces((prev) => [...prev, province]);
+      } else {
+        await Promise.all([fetchProvincesByRegion(selectedRegion), fetchAllProvinces()]);
+      }
     } catch (error) {
       console.error("Failed to save province:", error);
     } finally {
@@ -146,14 +239,18 @@ const AddRegionPopup = () => {
   };
 
   const handleSaveBlock = async () => {
-    if (!blockCode.trim() || !selectedProvince) return;
+    if (!blockCode.trim() || !selectedProvince || savingBlock) return;
     setSavingBlock(true);
     try {
-      await regionService.createBlock({ code: blockCode.trim(), provinceId: selectedProvince });
+      const response = await regionService.createBlock({ code: blockCode.trim(), provinceId: selectedProvince });
       setBlockCode("");
-      setSelectedProvince("");
-      // Optionally refresh blocks list if needed
-      await fetchBlocksByProvince(selectedProvince);
+      const block = createdRecord(response);
+      if (block) {
+        setBlocks((prev) => [...prev, block]);
+        setAllBlocks((prev) => [...prev, block]);
+      } else {
+        await Promise.all([fetchBlocksByProvince(selectedProvince), fetchAllBlocks()]);
+      }
     } catch (error) {
       console.error("Failed to save block:", error);
     } finally {
@@ -177,7 +274,6 @@ const AddRegionPopup = () => {
     setLoadingAllBlocks(true);
     try {
       const response = await regionService.getAllBlocks();
-      console.log("Fetched all blocks:", response.data.data);
       setAllBlocks(response.data.data);
     } catch (error) {
       console.error("Failed to fetch all blocks:", error);
@@ -187,7 +283,7 @@ const AddRegionPopup = () => {
   };
 
   const handleSaveLocation = async () => {
-    if (!locationName.trim() || !selectedBlock || !lat.trim() || !lng.trim()) return;
+    if (!locationName.trim() || !selectedBlock || !lat.trim() || !lng.trim() || savingLocation) return;
     setSavingLocation(true);
     try {
       await regionService.createLocation({
@@ -200,8 +296,6 @@ const AddRegionPopup = () => {
       setLat("");
       setLng("");
       setSelectedBlock("");
-      // Optionally refresh all blocks if needed
-      await fetchAllBlocks();
     } catch (error) {
       console.error("Failed to save location:", error);
     } finally {
@@ -223,17 +317,34 @@ const AddRegionPopup = () => {
       String(block.name || "").toLowerCase().includes(q)
   );
 
+  const visibleRings = rings.filter(
+    (ring) =>
+      !q ||
+      ring.name.toLowerCase().includes(q) ||
+      ring.gpNames.some((gp) => gp.toLowerCase().includes(q))
+  );
+  const selectedRing = rings.find((ring) => ring._id === selectedRingId);
+  const visibleGps = (selectedRing?.gpNames || []).filter((gp) => !q || gp.toLowerCase().includes(q));
+  const ringBlockName = (() => {
+    const block = allBlocks.find((b) => b._id === ringBlockId);
+    return block ? blockLabel(block) : "";
+  })();
+
   const navigationTabs = [
-    { id: "region", label: "Region", icon: Globe },
-    { id: "province", label: "Province", icon: Map },
+    { id: "region", label: "State", icon: Globe },
+    { id: "province", label: "District", icon: Map },
     { id: "block", label: "Block", icon: Building },
+    { id: "ring", label: "Ring", icon: CircleDot },
+    { id: "gp", label: "GP", icon: Home },
     { id: "location", label: "Location", icon: MapPin },
   ];
 
   const sectionCopy = {
-    region: { title: "Add region", hint: "Create a geographical region." },
-    province: { title: "Add province", hint: "Create a province inside a region." },
-    block: { title: "Add block", hint: "Create a block code inside a province." },
+    region: { title: "Add state", hint: "Create a state." },
+    province: { title: "Add district", hint: "Create a district inside a state." },
+    block: { title: "Add block", hint: "Create a block code inside a district." },
+    ring: { title: "Add ring", hint: "Create a ring inside a block. You can list its GPs now or add them later." },
+    gp: { title: "Add GP", hint: "Add a gram panchayat to a ring." },
     location: { title: "Add location", hint: "Add a location with coordinates." },
   } as const;
 
@@ -250,20 +361,20 @@ const AddRegionPopup = () => {
   return (
     <div className="px-4 py-4">
       <div className="mb-3">
-        <h1 className="text-lg font-semibold text-gray-900 leading-tight">Add Region</h1>
+        <h1 className="text-lg font-semibold text-gray-900 leading-tight">Add State</h1>
         <p className="text-xs text-gray-500 mt-0.5">
-          Manage regions, provinces, blocks, and locations.
+          Manage states, districts, blocks, rings, GPs, and locations.
         </p>
       </div>
 
       <div className="grid grid-cols-3 gap-2 mb-3">
-        <StatCard label="Regions" count={regions.length} tone="text-[#6B5FCF]" />
-        <StatCard label="Provinces" count={allProvinces.length} tone="text-blue-600" />
+        <StatCard label="States" count={regions.length} tone="text-[#6B5FCF]" />
+        <StatCard label="Districts" count={allProvinces.length} tone="text-blue-600" />
         <StatCard label="Blocks" count={allBlocks.length} tone="text-emerald-600" />
       </div>
 
       <div className="bg-white border border-[#e6e8ee] rounded-[6px]">
-        <div className="grid grid-cols-4 gap-1 p-2 border-b border-[#eef0f3]">
+        <div className="grid grid-cols-6 gap-1 p-2 border-b border-[#eef0f3]">
           {navigationTabs.map((tab) => {
             const Icon = tab.icon;
             const selected = activeSection === tab.id;
@@ -292,11 +403,11 @@ const AddRegionPopup = () => {
           <section className={activeSection === "region" ? "block" : "hidden"}>
             <div className="p-4 grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
               <label className="block">
-                <span className="block text-xs font-medium text-gray-600 mb-1">Region name</span>
+                <span className="block text-xs font-medium text-gray-600 mb-1">State name</span>
                 <input
                   value={regionName}
                   onChange={(e) => setRegionName(e.target.value)}
-                  placeholder="Enter region name"
+                  placeholder="Enter state name"
                   className={fieldClass}
                 />
               </label>
@@ -311,25 +422,25 @@ const AddRegionPopup = () => {
               </button>
             </div>
             <ListToolbar
-              label={`Existing regions (${regions.length})`}
+              label={`Existing states (${regions.length})`}
               query={query}
               onQuery={setQuery}
-              placeholder="Search regions"
+              placeholder="Search states"
             />
             <table className="w-full">
               <thead>
                 <tr className="bg-[#f7f8fa] border-b border-[#eef0f3]">
                   <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500 w-16">SR No</th>
-                  <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500">Region</th>
+                  <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500">State</th>
                 </tr>
               </thead>
               <tbody>
                 {loadingRegions ? (
-                  <EmptyRow colSpan={2}>Loading regions...</EmptyRow>
+                  <EmptyRow colSpan={2}>Loading states...</EmptyRow>
                 ) : regions.length === 0 ? (
-                  <EmptyRow colSpan={2}>No regions yet</EmptyRow>
+                  <EmptyRow colSpan={2}>No states yet</EmptyRow>
                 ) : visibleRegions.length === 0 ? (
-                  <EmptyRow colSpan={2}>No regions match this search</EmptyRow>
+                  <EmptyRow colSpan={2}>No states match this search</EmptyRow>
                 ) : (
                   visibleRegions.map((region, index) => (
                     <tr key={region._id} className="border-b border-[#f1f2f4] last:border-0 hover:bg-[#fafafa]">
@@ -345,13 +456,13 @@ const AddRegionPopup = () => {
           <section className={activeSection === "province" ? "block" : "hidden"}>
             <div className="p-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
               <label className="block">
-                <span className="block text-xs font-medium text-gray-600 mb-1">Region</span>
+                <span className="block text-xs font-medium text-gray-600 mb-1">State</span>
                 <select
                   className={fieldClass}
                   value={selectedRegion}
                   onChange={(e) => setSelectedRegion(e.target.value)}
                 >
-                  <option value="">Choose a region</option>
+                  <option value="">Choose a state</option>
                   {regions.map((region) => (
                     <option key={region._id} value={region._id}>
                       {region.name}
@@ -360,11 +471,11 @@ const AddRegionPopup = () => {
                 </select>
               </label>
               <label className="block">
-                <span className="block text-xs font-medium text-gray-600 mb-1">Province name</span>
+                <span className="block text-xs font-medium text-gray-600 mb-1">District name</span>
                 <input
                   value={provinceName}
                   onChange={(e) => setProvinceName(e.target.value)}
-                  placeholder="Enter province name"
+                  placeholder="Enter district name"
                   className={fieldClass}
                 />
               </label>
@@ -381,30 +492,30 @@ const AddRegionPopup = () => {
             <ListToolbar
               label={
                 selectedRegion
-                  ? `Provinces in ${selectedRegionName} (${provinces.length})`
-                  : "Provinces"
+                  ? `Districts in ${selectedRegionName} (${provinces.length})`
+                  : "Districts"
               }
               query={query}
               onQuery={setQuery}
-              placeholder="Search provinces"
+              placeholder="Search districts"
             />
             <table className="w-full">
               <thead>
                 <tr className="bg-[#f7f8fa] border-b border-[#eef0f3]">
                   <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500 w-16">SR No</th>
-                  <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500">Province</th>
-                  <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500">Region</th>
+                  <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500">District</th>
+                  <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500">State</th>
                 </tr>
               </thead>
               <tbody>
                 {!selectedRegion ? (
-                  <EmptyRow colSpan={3}>Choose a region to see its provinces</EmptyRow>
+                  <EmptyRow colSpan={3}>Choose a state to see its districts</EmptyRow>
                 ) : loadingProvinces ? (
-                  <EmptyRow colSpan={3}>Loading provinces...</EmptyRow>
+                  <EmptyRow colSpan={3}>Loading districts...</EmptyRow>
                 ) : provinces.length === 0 ? (
-                  <EmptyRow colSpan={3}>No provinces in this region</EmptyRow>
+                  <EmptyRow colSpan={3}>No districts in this state</EmptyRow>
                 ) : visibleProvinces.length === 0 ? (
-                  <EmptyRow colSpan={3}>No provinces match this search</EmptyRow>
+                  <EmptyRow colSpan={3}>No districts match this search</EmptyRow>
                 ) : (
                   visibleProvinces.map((province, index) => (
                     <tr key={province._id} className="border-b border-[#f1f2f4] last:border-0 hover:bg-[#fafafa]">
@@ -423,14 +534,14 @@ const AddRegionPopup = () => {
           <section className={activeSection === "block" ? "block" : "hidden"}>
             <div className="p-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
               <label className="block">
-                <span className="block text-xs font-medium text-gray-600 mb-1">Province</span>
+                <span className="block text-xs font-medium text-gray-600 mb-1">District</span>
                 <select
                   className={fieldClass}
                   value={selectedProvince}
                   onChange={(e) => setSelectedProvince(e.target.value)}
                   disabled={loadingAllProvinces}
                 >
-                  <option value="">Choose a province</option>
+                  <option value="">Choose a district</option>
                   {allProvinces.map((province) => (
                     <option key={province._id} value={province._id}>
                       {province.name}
@@ -473,16 +584,16 @@ const AddRegionPopup = () => {
                   <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500 w-16">SR No</th>
                   <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500">Code</th>
                   <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500">Name</th>
-                  <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500">Province</th>
+                  <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500">District</th>
                 </tr>
               </thead>
               <tbody>
                 {!selectedProvince ? (
-                  <EmptyRow colSpan={4}>Choose a province to see its blocks</EmptyRow>
+                  <EmptyRow colSpan={4}>Choose a district to see its blocks</EmptyRow>
                 ) : loadingBlocks ? (
                   <EmptyRow colSpan={4}>Loading blocks...</EmptyRow>
                 ) : blocks.length === 0 ? (
-                  <EmptyRow colSpan={4}>No blocks in this province</EmptyRow>
+                  <EmptyRow colSpan={4}>No blocks in this district</EmptyRow>
                 ) : visibleBlocks.length === 0 ? (
                   <EmptyRow colSpan={4}>No blocks match this search</EmptyRow>
                 ) : (
@@ -492,6 +603,181 @@ const AddRegionPopup = () => {
                       <td className="py-2.5 px-3 text-sm font-medium text-gray-900">{block.code}</td>
                       <td className="py-2.5 px-3 text-sm text-gray-600">{block.name || "—"}</td>
                       <td className="py-2.5 px-3 text-sm text-gray-600">{selectedProvinceName}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </section>
+
+          <section className={activeSection === "ring" ? "block" : "hidden"}>
+            <div className="p-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
+              <label className="block">
+                <span className="block text-xs font-medium text-gray-600 mb-1">Block</span>
+                <select
+                  className={fieldClass}
+                  value={ringBlockId}
+                  onChange={(e) => setRingBlockId(e.target.value)}
+                  disabled={loadingAllBlocks}
+                >
+                  <option value="">Choose a block</option>
+                  {allBlocks.map((block) => (
+                    <option key={block._id} value={block._id}>
+                      {blockLabel(block)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="block text-xs font-medium text-gray-600 mb-1">Ring name</span>
+                <input
+                  value={ringName}
+                  onChange={(e) => setRingName(e.target.value)}
+                  placeholder="Enter ring name"
+                  className={fieldClass}
+                />
+              </label>
+              <label className="block">
+                <span className="block text-xs font-medium text-gray-600 mb-1">
+                  GPs <span className="text-gray-400 font-normal">(optional, comma separated)</span>
+                </span>
+                <input
+                  value={ringGps}
+                  onChange={(e) => setRingGps(e.target.value)}
+                  placeholder="e.g. Bisrakh, Haibatpur"
+                  className={fieldClass}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={handleSaveRing}
+                disabled={savingRing || !ringName.trim() || !ringBlockId}
+                className={saveButtonClass}
+              >
+                <Save className="w-4 h-4" />
+                {savingRing ? "Saving..." : "Save"}
+              </button>
+            </div>
+            <ListToolbar
+              label={ringBlockId ? `Rings in ${ringBlockName} (${rings.length})` : "Rings"}
+              query={query}
+              onQuery={setQuery}
+              placeholder="Search rings or GPs"
+            />
+            <table className="w-full">
+              <thead>
+                <tr className="bg-[#f7f8fa] border-b border-[#eef0f3]">
+                  <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500 w-16">SR No</th>
+                  <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500">Ring</th>
+                  <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500">GPs</th>
+                </tr>
+              </thead>
+              <tbody>
+                {!ringBlockId ? (
+                  <EmptyRow colSpan={3}>Choose a block to see its rings</EmptyRow>
+                ) : loadingRings ? (
+                  <EmptyRow colSpan={3}>Loading rings...</EmptyRow>
+                ) : rings.length === 0 ? (
+                  <EmptyRow colSpan={3}>No rings in this block</EmptyRow>
+                ) : visibleRings.length === 0 ? (
+                  <EmptyRow colSpan={3}>No rings match this search</EmptyRow>
+                ) : (
+                  visibleRings.map((ring, index) => (
+                    <tr key={ring._id} className="border-b border-[#f1f2f4] last:border-0 hover:bg-[#fafafa]">
+                      <td className="py-2.5 px-3 text-sm text-gray-500">{index + 1}</td>
+                      <td className="py-2.5 px-3 text-sm font-medium text-gray-900">{ring.name}</td>
+                      <td className="py-2.5 px-3 text-sm text-gray-600">
+                        {ring.gpNames.length ? ring.gpNames.join(", ") : "—"}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </section>
+
+          <section className={activeSection === "gp" ? "block" : "hidden"}>
+            <div className="p-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
+              <label className="block">
+                <span className="block text-xs font-medium text-gray-600 mb-1">Block</span>
+                <select
+                  className={fieldClass}
+                  value={ringBlockId}
+                  onChange={(e) => setRingBlockId(e.target.value)}
+                  disabled={loadingAllBlocks}
+                >
+                  <option value="">Choose a block</option>
+                  {allBlocks.map((block) => (
+                    <option key={block._id} value={block._id}>
+                      {blockLabel(block)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="block text-xs font-medium text-gray-600 mb-1">Ring</span>
+                <select
+                  className={fieldClass}
+                  value={selectedRingId}
+                  onChange={(e) => setSelectedRingId(e.target.value)}
+                  disabled={!ringBlockId || loadingRings}
+                >
+                  <option value="">
+                    {!ringBlockId ? "Choose a block first" : loadingRings ? "Loading rings..." : rings.length ? "Choose a ring" : "No rings in this block"}
+                  </option>
+                  {rings.map((ring) => (
+                    <option key={ring._id} value={ring._id}>
+                      {ring.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className="block text-xs font-medium text-gray-600 mb-1">GP name</span>
+                <input
+                  value={gpName}
+                  onChange={(e) => setGpName(e.target.value)}
+                  placeholder="Enter gram panchayat name"
+                  className={fieldClass}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={handleSaveGp}
+                disabled={savingGp || !gpName.trim() || !selectedRingId}
+                className={saveButtonClass}
+              >
+                <Save className="w-4 h-4" />
+                {savingGp ? "Saving..." : "Save"}
+              </button>
+            </div>
+            <ListToolbar
+              label={selectedRing ? `GPs in ${selectedRing.name} (${selectedRing.gpNames.length})` : "GPs"}
+              query={query}
+              onQuery={setQuery}
+              placeholder="Search GPs"
+            />
+            <table className="w-full">
+              <thead>
+                <tr className="bg-[#f7f8fa] border-b border-[#eef0f3]">
+                  <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500 w-16">SR No</th>
+                  <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500">GP</th>
+                  <th className="py-2.5 px-3 text-left text-xs font-semibold text-gray-500">Ring</th>
+                </tr>
+              </thead>
+              <tbody>
+                {!selectedRing ? (
+                  <EmptyRow colSpan={3}>Choose a block and ring to see its GPs</EmptyRow>
+                ) : selectedRing.gpNames.length === 0 ? (
+                  <EmptyRow colSpan={3}>No GPs in this ring yet</EmptyRow>
+                ) : visibleGps.length === 0 ? (
+                  <EmptyRow colSpan={3}>No GPs match this search</EmptyRow>
+                ) : (
+                  visibleGps.map((gp, index) => (
+                    <tr key={gp} className="border-b border-[#f1f2f4] last:border-0 hover:bg-[#fafafa]">
+                      <td className="py-2.5 px-3 text-sm text-gray-500">{index + 1}</td>
+                      <td className="py-2.5 px-3 text-sm font-medium text-gray-900">{gp}</td>
+                      <td className="py-2.5 px-3 text-sm text-gray-600">{selectedRing.name}</td>
                     </tr>
                   ))
                 )}
@@ -512,7 +798,7 @@ const AddRegionPopup = () => {
                   <option value="">Choose a block</option>
                   {allBlocks.map((block) => (
                     <option key={block._id} value={block._id}>
-                      {block.name ? `${block.code} (${block.name})` : block.code}
+                      {blockLabel(block)}
                     </option>
                   ))}
                 </select>

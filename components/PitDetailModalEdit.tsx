@@ -1,6 +1,3 @@
-import { useState } from "react";
-import SelectField from "./SelectField";
-
 interface PitDetailModalEditProps {
   pit: any;
   editedPit: any;
@@ -14,8 +11,86 @@ interface PitDetailModalEditProps {
   handleCancel: () => void;
 }
 
+const inputClass =
+  "w-full h-10 px-3 text-sm text-gray-900 bg-white border border-[#e6e8ee] rounded-[6px] placeholder:text-gray-400 hover:border-[#c9c4f0] focus:outline-none focus:border-[#6B5FCF] focus:ring-4 focus:ring-[#6B5FCF]/10 transition-all";
+
+function Section({
+  title,
+  description,
+  icon,
+  children,
+}: {
+  title: string;
+  description: string;
+  icon: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="bg-white border border-[#e6e8ee] rounded-[6px] overflow-hidden">
+      <div className="flex items-center gap-2.5 px-3 py-2.5 bg-gradient-to-r from-[#faf9ff] to-white border-b border-[#eef0f3]">
+        <span className="shrink-0 w-7 h-7 rounded-[6px] bg-[#6B5FCF]/10 text-[#6B5FCF] flex items-center justify-center">
+          <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={icon} />
+          </svg>
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-gray-900">{title}</p>
+          <p className="text-[11px] text-gray-500 truncate">{description}</p>
+        </div>
+      </div>
+      <div className="p-3 space-y-3">{children}</div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  required,
+  hint,
+  children,
+}: {
+  label: string;
+  required?: boolean;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="min-w-0">
+      <label className="flex items-center justify-between mb-1">
+        <span className="text-xs font-medium text-gray-700">
+          {label}
+          {required && <span className="text-rose-500 ml-0.5">*</span>}
+        </span>
+        {hint && <span className="text-[10px] text-gray-400">{hint}</span>}
+      </label>
+      {children}
+    </div>
+  );
+}
+
+function AdornedInput({
+  prefix,
+  suffix,
+  ...props
+}: React.InputHTMLAttributes<HTMLInputElement> & { prefix?: string; suffix?: string }) {
+  return (
+    <div className="relative">
+      {prefix && (
+        <span className="absolute left-0 inset-y-0 flex items-center pl-3 text-[11px] font-semibold text-[#6B5FCF] pointer-events-none">
+          {prefix}
+        </span>
+      )}
+      <input {...props} className={`${inputClass} ${prefix ? "pl-11" : ""} ${suffix ? "pr-9" : ""}`} />
+      {suffix && (
+        <span className="absolute right-0 inset-y-0 flex items-center pr-3 text-xs text-gray-400 pointer-events-none">
+          {suffix}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export function PitDetailModalEdit({
-  pit,
   editedPit,
   setEditedPit,
   allBlocks,
@@ -26,227 +101,207 @@ export function PitDetailModalEdit({
   handleSave,
   handleCancel,
 }: PitDetailModalEditProps) {
+  const selectedBlockId =
+    allBlocks.find((b) => b._id === editedPit.blockcode || b.code === editedPit.blockcode)?._id ||
+    editedPit.blockcode ||
+    "";
+
   return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="space-y-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Pit Name *
-            </label>
-            <input
-              type="text"
-              value={editedPit.name}
-              onChange={(e) => setEditedPit({...editedPit, name: e.target.value})}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent"
+    <div className="space-y-3 pb-2">
+      <Section
+        title="Basic Information"
+        description="Name used to identify this pit on the map"
+        icon="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"
+      >
+        <Field label="Pit Name" required>
+          <input
+            type="text"
+            value={editedPit.name}
+            onChange={(e) => setEditedPit({ ...editedPit, name: e.target.value })}
+            className={inputClass}
+            placeholder="Enter pit name"
+          />
+        </Field>
+      </Section>
+
+      <Section
+        title="Location"
+        description="Exact GPS position of the pit"
+        icon="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Latitude" required>
+            <AdornedInput
+              prefix="LAT"
+              type="number"
+              step="0.000001"
+              value={editedPit.latitude}
+              onChange={(e) => setEditedPit({ ...editedPit, latitude: parseFloat(e.target.value) })}
+              placeholder="0.000000"
             />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Coordinates *
-            </label>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <input
-                  type="number"
-                  step="0.000001"
-                  value={editedPit.latitude}
-                  onChange={(e) => setEditedPit({...editedPit, latitude: parseFloat(e.target.value)})}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent"
-                  placeholder="Latitude"
-                />
-              </div>
-              <div>
-                <input
-                  type="number"
-                  step="0.000001"
-                  value={editedPit.longitude}
-                  onChange={(e) => setEditedPit({...editedPit, longitude: parseFloat(e.target.value)})}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent"
-                  placeholder="Longitude"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div>
-            <SelectField
-              label="Block Code"
-              name="blockcode"
-              value={allBlocks.find(b => b._id === editedPit.blockcode || b.code === editedPit.blockcode)?._id || editedPit.blockcode || ""}
-              onChange={handleBlockCodeChange}
-              options={[
-                { label: "Select Block Code", value: "" },
-                ...allBlocks.map((block: any) => ({
-                  label: block.code,
-                  value: block._id
-                }))
-              ]}
+          </Field>
+          <Field label="Longitude" required>
+            <AdornedInput
+              prefix="LNG"
+              type="number"
+              step="0.000001"
+              value={editedPit.longitude}
+              onChange={(e) => setEditedPit({ ...editedPit, longitude: parseFloat(e.target.value) })}
+              placeholder="0.000000"
             />
-          </div>
-          {/* Block Details Display */}
-          {isLoadingEditBlock ? (
-            <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-lg border border-gray-200 animate-pulse">
-              <div className="space-y-3">
-                <div className="h-4 bg-gray-200 rounded w-3/4"></div>
-                <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-                <div className="h-4 bg-gray-200 rounded w-2/3"></div>
-              </div>
-            </div>
-          ) : editBlockInfo ? (
-            <div className="bg-gradient-to-br from-indigo-50 to-purple-50 p-4 rounded-xl border border-indigo-200 shadow-sm">
-              {/* Block Code Badge */}
-              <div className="mb-3">
-                <div className="inline-flex items-center gap-2 px-3 py-1 bg-gradient-to-r from-indigo-500 to-purple-600 text-white rounded-full text-sm font-semibold">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                  </svg>
-                  Block Code: {allBlocks.find(b => b._id === editedPit.blockcode)?.name || editedPit.blockcode}
-                </div>
-              </div>
-
-              {/* Hierarchy Visualization */}
-              <div className="space-y-4">
-                {/* Region Level */}
-                <div className="flex items-center gap-3">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-blue-500 to-cyan-500 flex items-center justify-center">
-                    <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                    </svg>
-                  </div>
-                  <div className="flex-1">
-                    <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Region</div>
-                    <div className="font-semibold text-gray-800">{editBlockInfo.region?.name || 'N/A'}</div>
-                  </div>
-                </div>
-
-                {/* Connector Line */}
-                <div className="ml-4 pl-3 border-l-2 border-dashed border-gray-300 h-4"></div>
-
-                {/* Province Level */}
-                <div className="flex items-center gap-3">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-green-500 to-emerald-500 flex items-center justify-center">
-                    <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
-                    </svg>
-                  </div>
-                  <div className="flex-1">
-                    <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Province</div>
-                    <div className="font-semibold text-gray-800">{editBlockInfo.province?.name || 'N/A'}</div>
-                  </div>
-                </div>
-
-                {/* Connector Line */}
-                <div className="ml-4 pl-3 border-l-2 border-dashed border-gray-300 h-4"></div>
-
-                {/* Block Level */}
-                <div className="flex items-center gap-3">
-                  <div className="flex-shrink-0 w-8 h-8 rounded-full bg-gradient-to-r from-purple-500 to-pink-500 flex items-center justify-center">
-                    <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-                    </svg>
-                  </div>
-                  <div className="flex-1">
-                    <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold">Block</div>
-                    <div className="font-semibold text-gray-800">{editBlockInfo.block?.name || 'N/A'}</div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Additional Block Info */}
-              {editBlockInfo.block?.description && (
-                <div className="mt-4 pt-4 border-t border-gray-200">
-                  <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold mb-1">Description</div>
-                  <p className="text-sm text-gray-600">{editBlockInfo.block.description}</p>
-                </div>
-              )}
-            </div>
-          ) : editedPit.blockcode ? (
-            <div className="bg-gradient-to-r from-yellow-50 to-orange-50 p-4 rounded-lg border border-yellow-200">
-              <div className="flex items-center gap-3">
-                <div className="flex-shrink-0">
-                  <svg className="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.998-.833-2.732 0L4.282 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                  </svg>
-                </div>
-                <div>
-                  <div className="font-semibold text-gray-800">Block Information Unavailable</div>
-                  <div className="text-sm text-gray-600 mt-1">
-                    Block code <span className="font-mono font-semibold">{editedPit.blockcode}</span> found but details couldn't be loaded
-                  </div>
-                </div>
-              </div>
-            </div>
-          ) : null}
+          </Field>
         </div>
+      </Section>
 
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Depth (m) *
-              </label>
-              <input
-                type="number"
-                step="0.1"
-                value={editedPit.depth}
-                onChange={(e) => setEditedPit({...editedPit, depth: parseFloat(e.target.value)})}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Road Offset (m)
-              </label>
-              <input
-                type="number"
-                step="0.1"
-                value={editedPit.roadoffset}
-                onChange={(e) => setEditedPit({...editedPit, roadoffset: parseFloat(e.target.value)})}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Chainage Number
-            </label>
+      <Section
+        title="Specifications"
+        description="Physical measurements and road placement"
+        icon="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Depth" required>
+            <AdornedInput
+              suffix="m"
+              type="number"
+              step="0.1"
+              value={editedPit.depth}
+              onChange={(e) => setEditedPit({ ...editedPit, depth: parseFloat(e.target.value) })}
+            />
+          </Field>
+          <Field label="Road Offset">
+            <AdornedInput
+              suffix="m"
+              type="number"
+              step="0.1"
+              value={editedPit.roadoffset}
+              onChange={(e) => setEditedPit({ ...editedPit, roadoffset: parseFloat(e.target.value) })}
+            />
+          </Field>
+          <Field label="Chainage Number" hint="Optional">
             <input
               type="text"
               value={editedPit.chainageNumber}
-              onChange={(e) => setEditedPit({...editedPit, chainageNumber: e.target.value})}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent"
+              onChange={(e) => setEditedPit({ ...editedPit, chainageNumber: e.target.value })}
+              className={inputClass}
+              placeholder="e.g. 12+500"
             />
-          </div>
-
-          <div>
-            <SelectField
-              label="Roadside"
-              name="roadside"
-              value={editedPit.roadside || ""}
-              onChange={(e) => setEditedPit({...editedPit, roadside: e.target.value})}
-              options={[
-                { label: "LHS", value: "LHS" },
-                { label: "RHS", value: "RHS" }
-              ]}
-            />
-          </div>
+          </Field>
+          <Field label="Roadside">
+            <div className="grid grid-cols-2 gap-1 p-1 h-10 bg-[#f6f7f9] border border-[#e6e8ee] rounded-[6px]">
+              {[
+                { value: "LHS", label: "Left (LHS)" },
+                { value: "RHS", label: "Right (RHS)" },
+              ].map((opt) => {
+                const active = editedPit.roadside === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setEditedPit({ ...editedPit, roadside: opt.value })}
+                    className={`text-xs font-semibold rounded-[6px] transition-all ${
+                      active
+                        ? "bg-white text-[#6B5FCF] shadow-sm border border-[#6B5FCF]/30"
+                        : "text-gray-500 hover:text-gray-800"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </Field>
         </div>
-      </div>
+      </Section>
 
-      {/* Action Buttons */}
-      <div className="flex gap-4 pt-6">
+      <Section
+        title="Block Assignment"
+        description="Administrative block this pit belongs to"
+        icon="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"
+      >
+        <Field label="Block Code">
+          <div className="relative">
+            <select
+              name="blockcode"
+              value={selectedBlockId}
+              onChange={handleBlockCodeChange}
+              disabled={isLoadingBlocks}
+              className={`${inputClass} appearance-none pr-9 disabled:bg-[#f6f7f9] disabled:text-gray-400`}
+            >
+              <option value="">{isLoadingBlocks ? "Loading blocks..." : "Select block code"}</option>
+              {allBlocks.map((block: any) => (
+                <option key={block._id} value={block._id}>
+                  {block.code}
+                </option>
+              ))}
+            </select>
+            <svg
+              className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+            </svg>
+          </div>
+        </Field>
+
+        {isLoadingEditBlock ? (
+          <div className="p-3 rounded-[6px] border border-[#e6e8ee] bg-[#fafbfc] animate-pulse space-y-2">
+            <div className="h-3 bg-gray-200 rounded-[6px] w-1/3" />
+            <div className="h-3 bg-gray-200 rounded-[6px] w-2/3" />
+          </div>
+        ) : editBlockInfo ? (
+          <div className="rounded-[6px] border border-[#e6e8ee] overflow-hidden">
+            <div className="grid grid-cols-3 divide-x divide-[#eef0f3]">
+              {[
+                ["State", editBlockInfo.region?.name, "bg-violet-500"],
+                ["District", editBlockInfo.province?.name, "bg-sky-500"],
+                ["Block", editBlockInfo.block?.name, "bg-emerald-500"],
+              ].map(([label, value, dot]) => (
+                <div key={label} className="px-3 py-2 min-w-0 bg-[#fafbfc]">
+                  <div className="flex items-center gap-1.5">
+                    <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
+                    <span className="text-[11px] text-gray-500">{label}</span>
+                  </div>
+                  <p className="text-sm font-semibold text-gray-900 mt-0.5 truncate">{value || "N/A"}</p>
+                </div>
+              ))}
+            </div>
+            {editBlockInfo.block?.description && (
+              <div className="px-3 py-2 border-t border-[#eef0f3] text-xs text-gray-600">
+                {editBlockInfo.block.description}
+              </div>
+            )}
+          </div>
+        ) : editedPit.blockcode ? (
+          <div className="flex items-start gap-2.5 p-3 rounded-[6px] border border-amber-200 bg-amber-50/60">
+            <span className="shrink-0 w-7 h-7 rounded-[6px] bg-amber-100 text-amber-600 flex items-center justify-center">
+              <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.998-.833-2.732 0L4.282 16.5c-.77.833.192 2.5 1.732 2.5z" />
+              </svg>
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-gray-800">Block information unavailable</p>
+              <p className="text-xs text-gray-600 mt-0.5">
+                Details for <span className="font-mono text-[11px] break-all">{editedPit.blockcode}</span> couldn't be loaded.
+              </p>
+            </div>
+          </div>
+        ) : null}
+      </Section>
+
+      <div className="sticky bottom-0 -mx-4 -mb-4 px-4 py-2.5 bg-white/90 backdrop-blur border-t border-[#eef0f3] flex items-center justify-end gap-2">
         <button
+          type="button"
           onClick={handleCancel}
-          className="flex-1 px-6 py-3 border-2 border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-all hover:border-gray-400"
+          className="h-9 px-4 text-sm font-semibold text-gray-700 bg-white border border-[#e6e8ee] rounded-[6px] hover:bg-[#f6f7f9] hover:border-gray-300 transition-colors"
         >
           Cancel
         </button>
         <button
+          type="button"
           onClick={handleSave}
-          className="flex-1 px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-indigo-700 transition-all shadow-lg hover:shadow-xl"
+          className="h-9 px-4 text-sm font-semibold text-white rounded-[6px] bg-gradient-to-r from-[#6B5FCF] to-indigo-500 shadow-md shadow-indigo-200 hover:from-[#5a4fbf] hover:to-indigo-600 transition-all"
         >
           Save Changes
         </button>

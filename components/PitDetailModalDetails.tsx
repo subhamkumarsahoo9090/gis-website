@@ -1,4 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { Maximize2, Play } from "lucide-react";
+import { MediaItem, MediaLightbox } from "./MediaLightbox";
+import { StoredRecord } from "./StoredRecord";
 
 interface Landmark {
   name?: string;
@@ -22,6 +25,47 @@ interface PitDetailModalDetailsProps {
   onLandmarkUpdate?: (landmarks: Landmark[], landmarkImageFiles?: { index: number; file: File }[]) => void;
 }
 
+const SPEC_ITEMS: {
+  label: string;
+  getValue: (pit: any) => string;
+  icon: string;
+  accent: { bar: string; icon: string };
+}[] = [
+  {
+    label: "Depth",
+    getValue: (pit) => `${pit.depth || 0}m`,
+    icon: "M19 14l-7 7m0 0l-7-7m7 7V3",
+    accent: { bar: "from-violet-500 to-indigo-500", icon: "bg-violet-100 text-violet-600" },
+  },
+  {
+    label: "Road Offset",
+    getValue: (pit) => `${pit.roadoffset || 0}m`,
+    icon: "M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4",
+    accent: { bar: "from-sky-500 to-cyan-400", icon: "bg-sky-100 text-sky-600" },
+  },
+  {
+    label: "Chainage",
+    getValue: (pit) => String(pit.chainageNumber || "N/A"),
+    icon: "M7 20l4-16m2 16l4-16M6 9h14M4 15h14",
+    accent: { bar: "from-amber-500 to-orange-400", icon: "bg-amber-100 text-amber-600" },
+  },
+  {
+    label: "Roadside",
+    getValue: (pit) => pit.roadside || "N/A",
+    icon: "M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7",
+    accent: { bar: "from-emerald-500 to-teal-400", icon: "bg-emerald-100 text-emerald-600" },
+  },
+];
+
+function SectionTitle({ title }: { title: string }) {
+  return (
+    <h3 className="flex items-center gap-2 font-bold text-lg text-gray-800">
+      <span className="w-1 h-5 rounded-full bg-gradient-to-b from-[#6B5FCF] to-sky-400" />
+      {title}
+    </h3>
+  );
+}
+
 export function PitDetailModalDetails({
   pit,
   activeImageIndex,
@@ -35,10 +79,43 @@ export function PitDetailModalDetails({
   handleUploadMedia,
   onLandmarkUpdate,
 }: PitDetailModalDetailsProps) {
+  const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const mediaItems = useMemo<MediaItem[]>(
+    () => [
+      ...(pit.images || []).map((src: string) => ({ type: "image" as const, src })),
+      ...(pit.videos || []).map((src: string) => ({ type: "video" as const, src })),
+    ],
+    [pit.images, pit.videos]
+  );
   const [editingLandmarkIndex, setEditingLandmarkIndex] = useState<number | null>(null);
   const [editedLandmark, setEditedLandmark] = useState<Partial<Landmark>>({});
   const [newLandmarkImage, setNewLandmarkImage] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  const [blockCodeCopied, setBlockCodeCopied] = useState(false);
+
+  const handleCopyBlockCode = async () => {
+    try {
+      await navigator.clipboard.writeText(pit.blockcode);
+      setBlockCodeCopied(true);
+      setTimeout(() => setBlockCodeCopied(false), 1500);
+    } catch {
+      setBlockCodeCopied(false);
+    }
+  };
+
+  const hasCoords = pit.latitude != null && pit.longitude != null;
+
+  const handleCopyCoords = async () => {
+    try {
+      await navigator.clipboard.writeText(`${pit.latitude}, ${pit.longitude}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+    }
+  };
 
   useEffect(() => {
     if (newLandmarkImage) {
@@ -83,17 +160,24 @@ export function PitDetailModalDetails({
 
   return (
     <div className="space-y-6">
+      <StoredRecord data={pit} />
       {/* Specifications Grid */}
       <div className="grid grid-cols-4 gap-2">
-        {[
-          ["Depth", `${pit.depth || 0}m`],
-          ["Road Offset", `${pit.roadoffset || 0}m`],
-          ["Chainage", String(pit.chainageNumber || "N/A")],
-          ["Roadside", pit.roadside || "N/A"],
-        ].map(([label, value]) => (
-          <div key={label} className="bg-white border border-[#e6e8ee] rounded-[6px] px-2 py-2 min-w-0">
-            <p className="text-[11px] text-gray-500 truncate">{label}</p>
-            <p className="text-sm font-semibold text-gray-900 truncate">{value}</p>
+        {SPEC_ITEMS.map(({ label, getValue, icon, accent }) => (
+          <div
+            key={label}
+            className="group relative bg-white border border-[#e6e8ee] rounded-[6px] px-2.5 py-2.5 min-w-0 overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md"
+          >
+            <span className={`absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r ${accent.bar}`} />
+            <div className="flex items-center gap-1.5">
+              <span className={`shrink-0 w-6 h-6 rounded-[6px] flex items-center justify-center ${accent.icon}`}>
+                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={icon} />
+                </svg>
+              </span>
+              <p className="text-[11px] text-gray-500 truncate">{label}</p>
+            </div>
+            <p className="text-base font-bold text-gray-900 truncate mt-1.5">{getValue(pit)}</p>
           </div>
         ))}
       </div>
@@ -101,13 +185,60 @@ export function PitDetailModalDetails({
       {/* Detailed Info */}
       <div className="grid grid-cols-1 gap-4">
         <div className="space-y-4">
-          <h3 className="font-bold text-lg text-gray-800">Location Details</h3>
+          <SectionTitle title="Location Details" />
           <div className="space-y-3">
             <div>
               <label className="block text-sm font-medium text-gray-600 mb-1">Coordinates</label>
-              <div className="bg-[#f6f7f9] px-2.5 py-2 rounded-[6px] border border-[#e6e8ee] text-sm text-gray-800 flex items-center gap-4">
-                <span className="min-w-0 truncate">Lat: {pit.latitude?.toFixed(6) || "N/A"}</span>
-                <span className="min-w-0 truncate">Lng: {pit.longitude?.toFixed(6) || "N/A"}</span>
+              <div className="relative overflow-hidden rounded-[6px] border border-[#e6e8ee] bg-[linear-gradient(135deg,#f5f3ff_0%,#eef2ff_50%,#f0f9ff_100%)] px-3 py-2.5">
+                <div
+                  className="absolute inset-0 opacity-40 pointer-events-none"
+                  style={{
+                    backgroundImage:
+                      "linear-gradient(#e0e7ff 1px, transparent 1px), linear-gradient(90deg, #e0e7ff 1px, transparent 1px)",
+                    backgroundSize: "16px 16px",
+                  }}
+                />
+                <div className="relative flex items-center gap-3">
+                  <span className="relative flex shrink-0 w-3 h-3">
+                    <span className="absolute inline-flex h-full w-full rounded-full bg-[#6B5FCF] opacity-60 animate-ping" />
+                    <span className="relative inline-flex w-3 h-3 rounded-full bg-[#6B5FCF] border-2 border-white" />
+                  </span>
+                  <div className="flex-1 min-w-0 flex items-center gap-4 font-mono text-sm text-gray-800">
+                    <span className="min-w-0 truncate"><span className="text-gray-500">Lat</span> {pit.latitude?.toFixed(6) || "N/A"}</span>
+                    <span className="min-w-0 truncate"><span className="text-gray-500">Lng</span> {pit.longitude?.toFixed(6) || "N/A"}</span>
+                  </div>
+                  {hasCoords && (
+                    <div className="shrink-0 flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={handleCopyCoords}
+                        title="Copy coordinates"
+                        className="h-7 px-2 inline-flex items-center gap-1 rounded-[6px] bg-white/80 border border-[#e6e8ee] text-[11px] font-medium text-gray-700 hover:bg-white hover:text-[#6B5FCF] transition-colors"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          {copied ? (
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                          ) : (
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                          )}
+                        </svg>
+                        {copied ? "Copied" : "Copy"}
+                      </button>
+                      <a
+                        href={`https://www.google.com/maps?q=${pit.latitude},${pit.longitude}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="Open in Google Maps"
+                        className="h-7 px-2 inline-flex items-center gap-1 rounded-[6px] bg-[#6B5FCF] text-[11px] font-medium text-white hover:bg-[#5a4fbf] transition-colors"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                        </svg>
+                        Map
+                      </a>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -123,37 +254,60 @@ export function PitDetailModalDetails({
               </label>
 
               {isLoadingBlock ? (
-                <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-lg border border-gray-200 animate-pulse">
+                <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-[6px] border border-gray-200 animate-pulse">
                   <div className="space-y-3">
-                    <div className="h-4 bg-gray-200 rounded w-3/4"></div>
-                    <div className="h-4 bg-gray-200 rounded w-1/2"></div>
-                    <div className="h-4 bg-gray-200 rounded w-2/3"></div>
+                    <div className="h-4 bg-gray-200 rounded-[6px] w-3/4"></div>
+                    <div className="h-4 bg-gray-200 rounded-[6px] w-1/2"></div>
+                    <div className="h-4 bg-gray-200 rounded-[6px] w-2/3"></div>
                   </div>
                 </div>
               ) : blockInfo ? (
                 <div className="bg-white border border-[#e6e8ee] rounded-[6px] overflow-hidden">
-                  {[
-                    ["Block code", pit.blockcode || "N/A"],
-                    ["Region", blockInfo.region?.name || "N/A"],
-                    ["Province", blockInfo.province?.name || "N/A"],
-                    ["Block", blockInfo.block?.name || "N/A"],
-                  ].map(([label, value]) => (
-                    <div key={label} className="flex items-center justify-between gap-3 px-2.5 py-1.5 border-b border-[#eef0f3] last:border-0">
-                      <span className="text-[11px] text-gray-500 shrink-0">{label}</span>
-                      <span className="text-xs font-medium text-gray-900 text-right break-all">{value}</span>
+                  <div className="relative px-3 py-3 bg-gradient-to-r from-[#faf9ff] to-[#f5f7ff] border-b border-[#eef0f3] overflow-hidden">
+                    <div className="absolute -right-6 -top-6 w-24 h-24 rounded-full bg-[#6B5FCF]/5" />
+                    <div className="absolute right-10 -bottom-8 w-16 h-16 rounded-full bg-[#6B5FCF]/5" />
+                    <p className="relative text-[10px] uppercase tracking-wider text-[#6B5FCF] font-semibold">Assigned Block</p>
+                    <p className="relative text-base font-bold text-gray-900 mt-0.5 truncate">{blockInfo.block?.name || "N/A"}</p>
+                    <div className="relative mt-2 flex items-center gap-2">
+                      <span className="min-w-0 truncate px-2 py-0.5 rounded-[6px] bg-white border border-[#e6e8ee] font-mono text-[11px] text-gray-700">
+                        {pit.blockcode || "N/A"}
+                      </span>
+                      {pit.blockcode && (
+                        <button
+                          type="button"
+                          onClick={handleCopyBlockCode}
+                          className="shrink-0 h-6 px-2 rounded-[6px] bg-white border border-[#e6e8ee] text-[#6B5FCF] text-[11px] font-semibold hover:bg-[#f5f3ff] hover:border-[#6B5FCF]/40 transition-colors"
+                        >
+                          {blockCodeCopied ? "Copied" : "Copy"}
+                        </button>
+                      )}
                     </div>
-                  ))}
+                  </div>
 
-                  {/* Additional Block Info */}
+                  <div className="grid grid-cols-2 divide-x divide-[#eef0f3]">
+                    {[
+                      ["State", blockInfo.region?.name || "N/A", "bg-violet-500"],
+                      ["District", blockInfo.province?.name || "N/A", "bg-sky-500"],
+                    ].map(([label, value, dot]) => (
+                      <div key={label} className="px-3 py-2.5 min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
+                          <span className="text-[11px] text-gray-500">{label}</span>
+                        </div>
+                        <p className="text-sm font-semibold text-gray-900 mt-0.5 truncate">{value}</p>
+                      </div>
+                    ))}
+                  </div>
+
                   {blockInfo.block?.description && (
-                    <div className="mt-4 pt-4 border-t border-gray-200">
-                      <div className="text-xs text-gray-500 uppercase tracking-wider font-semibold mb-1">Description</div>
-                      <p className="text-sm text-gray-600">{blockInfo.block.description}</p>
+                    <div className="px-3 py-2.5 border-t border-[#eef0f3] bg-[#fafbfc]">
+                      <div className="text-[11px] text-gray-500 font-semibold mb-0.5">Description</div>
+                      <p className="text-xs text-gray-600">{blockInfo.block.description}</p>
                     </div>
                   )}
                 </div>
               ) : pit.blockcode ? (
-                <div className="bg-gradient-to-r from-yellow-50 to-orange-50 p-4 rounded-lg border border-yellow-200">
+                <div className="bg-gradient-to-r from-yellow-50 to-orange-50 p-4 rounded-[6px] border border-yellow-200">
                   <div className="flex items-center gap-3">
                     <div className="flex-shrink-0">
                       <svg className="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -169,7 +323,7 @@ export function PitDetailModalDetails({
                   </div>
                 </div>
               ) : (
-                <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-lg border border-gray-200">
+                <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-[6px] border border-gray-200">
                   <div className="flex items-center gap-3">
                     <div className="flex-shrink-0">
                       <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -188,27 +342,56 @@ export function PitDetailModalDetails({
         </div>
 
         <div className="space-y-4">
-          <h3 className="font-bold text-lg text-gray-800">Features</h3>
+          <SectionTitle title="Features" />
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
-              <div className="min-w-0 p-2.5 bg-white rounded-[6px] border border-[#e6e8ee]">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-sm font-medium text-gray-800 truncate">Man Hole</span>
-                  <span className="shrink-0 px-1.5 py-0.5 rounded-[6px] text-[11px] font-semibold bg-[#f6f7f9] text-gray-700 border border-[#e6e8ee]">
-                    {pit.isManHole ? "Active" : "Inactive"}
-                  </span>
+              {[
+                {
+                  name: "Man Hole",
+                  description: "Access point for maintenance",
+                  active: !!pit.isManHole,
+                  icon: "M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4",
+                },
+                {
+                  name: "Coupler",
+                  description: "Connection point for cables",
+                  active: !!pit.isCoupler,
+                  icon: "M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1",
+                },
+              ].map((feature) => (
+                <div
+                  key={feature.name}
+                  className={`min-w-0 p-3 rounded-[6px] border transition-all duration-200 hover:shadow-md ${
+                    feature.active
+                      ? "bg-gradient-to-br from-emerald-50 to-white border-emerald-200"
+                      : "bg-white border-[#e6e8ee]"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className={`shrink-0 w-7 h-7 rounded-[6px] flex items-center justify-center ${
+                          feature.active ? "bg-emerald-500 text-white" : "bg-gray-100 text-gray-400"
+                        }`}
+                      >
+                        <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={feature.icon} />
+                        </svg>
+                      </span>
+                      <span className="text-sm font-semibold text-gray-800 truncate">{feature.name}</span>
+                    </div>
+                    <span
+                      className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-[6px] text-[11px] font-semibold ${
+                        feature.active ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"
+                      }`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${feature.active ? "bg-emerald-500" : "bg-gray-400"}`} />
+                      {feature.active ? "Active" : "Inactive"}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-gray-500 mt-2">{feature.description}</p>
                 </div>
-                <p className="text-[11px] text-gray-500 mt-1">Access point for maintenance</p>
-              </div>
-              <div className="min-w-0 p-2.5 bg-white rounded-[6px] border border-[#e6e8ee]">
-                <div className="flex items-center justify-between gap-1">
-                  <span className="text-sm font-medium text-gray-800 truncate">Coupler</span>
-                  <span className="shrink-0 px-1.5 py-0.5 rounded-[6px] text-[11px] font-semibold bg-[#f6f7f9] text-gray-700 border border-[#e6e8ee]">
-                    {pit.isCoupler ? "Active" : "Inactive"}
-                  </span>
-                </div>
-                <p className="text-[11px] text-gray-500 mt-1">Connection point for cables</p>
-              </div>
+              ))}
             </div>
 
             {/* Landmarks Section */}
@@ -230,7 +413,7 @@ export function PitDetailModalDetails({
                     return (
                       <div
                         key={landmark._id || landmark.name || index}
-                        className="p-4 bg-gradient-to-r from-amber-50 to-orange-50 rounded-xl border border-amber-200 overflow-hidden"
+                        className="p-4 bg-gradient-to-r from-amber-50 to-orange-50 rounded-[6px] border border-amber-200 overflow-hidden"
                       >
                         {isEditing ? (
                           <div className="space-y-4">
@@ -241,13 +424,13 @@ export function PitDetailModalDetails({
                               <div className="flex gap-2">
                                 <button
                                   onClick={handleCancelEdit}
-                                  className="px-3 py-1.5 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200"
+                                  className="px-3 py-1.5 text-sm font-medium text-gray-600 bg-gray-100 rounded-[6px] hover:bg-gray-200"
                                 >
                                   Cancel
                                 </button>
                                 <button
                                   onClick={handleSaveLandmark}
-                                  className="px-3 py-1.5 text-sm font-medium text-white bg-amber-600 rounded-lg hover:bg-amber-700"
+                                  className="px-3 py-1.5 text-sm font-medium text-white bg-amber-600 rounded-[6px] hover:bg-amber-700"
                                 >
                                   Save
                                 </button>
@@ -257,7 +440,7 @@ export function PitDetailModalDetails({
                               <div className="flex-shrink-0">
                                 <label className="block text-xs font-medium text-gray-600 mb-1">Image</label>
                                 <div className="relative">
-                                  <div className="w-24 h-24 rounded-lg overflow-hidden border border-amber-200 bg-gray-50">
+                                  <div className="w-24 h-24 rounded-[6px] overflow-hidden border border-amber-200 bg-gray-50">
                                     {displayImage ? (
                                       <img
                                         src={displayImage}
@@ -291,7 +474,7 @@ export function PitDetailModalDetails({
                                     step="0.000001"
                                     value={editedLandmark.latitude ?? landmark.latitude ?? ''}
                                     onChange={(e) => setEditedLandmark((prev) => ({ ...prev, latitude: parseFloat(e.target.value) || undefined }))}
-                                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-[6px] focus:ring-2 focus:ring-amber-500 focus:border-transparent"
                                     placeholder="Latitude"
                                   />
                                 </div>
@@ -302,7 +485,7 @@ export function PitDetailModalDetails({
                                     step="0.000001"
                                     value={editedLandmark.longitude ?? landmark.longitude ?? ''}
                                     onChange={(e) => setEditedLandmark((prev) => ({ ...prev, longitude: parseFloat(e.target.value) || undefined }))}
-                                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
+                                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-[6px] focus:ring-2 focus:ring-amber-500 focus:border-transparent"
                                     placeholder="Longitude"
                                   />
                                 </div>
@@ -312,7 +495,7 @@ export function PitDetailModalDetails({
                         ) : (
                           <div className="flex gap-4">
                             {displayLandmark.image && (
-                              <div className="flex-shrink-0 w-24 h-24 rounded-lg overflow-hidden border border-amber-200">
+                              <div className="flex-shrink-0 w-24 h-24 rounded-[6px] overflow-hidden border border-amber-200">
                                 <img
                                   src={displayLandmark.image}
                                   alt={displayLandmark.name || 'Landmark'}
@@ -347,7 +530,7 @@ export function PitDetailModalDetails({
                                 {onLandmarkUpdate && (
                                   <button
                                     onClick={() => handleStartEdit(landmark, index)}
-                                    className="flex-shrink-0 p-2 text-amber-600 hover:bg-amber-100 rounded-lg transition-colors"
+                                    className="flex-shrink-0 p-2 text-amber-600 hover:bg-amber-100 rounded-[6px] transition-colors"
                                     title="Edit landmark"
                                   >
                                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -371,38 +554,58 @@ export function PitDetailModalDetails({
 
       {/* Upload Media Section */}
       <div className="space-y-4">
-        <h3 className="font-bold text-lg text-gray-800">Upload Media</h3>
+        <SectionTitle title="Upload Media" />
         <div className="grid grid-cols-2 gap-2">
-          <div className="min-w-0">
-            <label className="block text-xs font-medium text-gray-600 mb-1">
-              Upload Images
+          {[
+            {
+              label: "Upload Images",
+              hint: "PNG, JPG, WEBP",
+              accept: "image/*",
+              onChange: handleImageUpload,
+              count: newImages.length,
+              icon: "M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z",
+            },
+            {
+              label: "Upload Videos",
+              hint: "MP4, MOV, WEBM",
+              accept: "video/*",
+              onChange: handleVideoUpload,
+              count: newVideos.length,
+              icon: "M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z",
+            },
+          ].map((item) => (
+            <label
+              key={item.label}
+              className={`group relative min-w-0 flex flex-col items-center justify-center gap-1.5 px-3 py-4 rounded-[6px] border-2 border-dashed cursor-pointer text-center transition-all duration-200 ${
+                item.count > 0
+                  ? "border-[#6B5FCF] bg-[#f5f3ff]"
+                  : "border-[#d9dce5] bg-[#fafbfc] hover:border-[#6B5FCF] hover:bg-[#f5f3ff]"
+              }`}
+            >
+              <span className="w-9 h-9 rounded-[6px] bg-white shadow-sm flex items-center justify-center text-[#6B5FCF] transition-transform duration-200 group-hover:scale-110">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={item.icon} />
+                </svg>
+              </span>
+              <span className="text-xs font-semibold text-gray-800">{item.label}</span>
+              <span className="text-[11px] text-gray-500">
+                {item.count > 0 ? `${item.count} file(s) selected` : `Click to browse · ${item.hint}`}
+              </span>
+              <input
+                type="file"
+                accept={item.accept}
+                multiple
+                onChange={item.onChange}
+                className="sr-only"
+              />
             </label>
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              onChange={handleImageUpload}
-              className="w-full text-xs border border-[#e6e8ee] rounded-[6px] file:mr-2 file:border-0 file:bg-[#f6f7f9] file:px-2 file:py-1.5 file:text-xs file:text-gray-700"
-            />
-          </div>
-          <div className="min-w-0">
-            <label className="block text-xs font-medium text-gray-600 mb-1">
-              Upload Videos
-            </label>
-            <input
-              type="file"
-              accept="video/*"
-              multiple
-              onChange={handleVideoUpload}
-              className="w-full text-xs border border-[#e6e8ee] rounded-[6px] file:mr-2 file:border-0 file:bg-[#f6f7f9] file:px-2 file:py-1.5 file:text-xs file:text-gray-700"
-            />
-          </div>
+          ))}
         </div>
         {(newImages.length > 0 || newVideos.length > 0) && (
           <div className="flex gap-4">
             <button
               onClick={handleUploadMedia}
-              className="px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-indigo-700 transition-all shadow-lg hover:shadow-xl"
+              className="px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-[6px] font-semibold hover:from-purple-700 hover:to-indigo-700 transition-all shadow-lg hover:shadow-xl"
             >
               Upload Media
             </button>
@@ -427,29 +630,31 @@ export function PitDetailModalDetails({
                 </svg>
                 Images ({pit.images.length})
               </h3>
-              <div className="space-y-4">
-                {/* Main Image */}
-                {/* Thumbnails */}
-                {pit.images.length > 1 && (
-                  <div className="flex space-x-2 overflow-x-auto pb-2">
-                    {pit.images.map((img: string, idx: number) => (
-                      <button
-                        key={idx}
-                        onClick={() => setActiveImageIndex(idx)}
-                        className={`flex-shrink-0 w-20 h-20 rounded-lg overflow-hidden border-2 transition-all ${activeImageIndex === idx ? 'border-purple-600 ring-2 ring-purple-300 ring-offset-2' : 'border-gray-200 hover:border-purple-400'}`}
-                      >
-                        <img
-                          src={img}
-                          alt={`Thumb ${idx + 1}`}
-                          className="w-full h-full object-cover"
-                          onError={(e) => {
-                            e.currentTarget.src = 'https://via.placeholder.com/100?text=Image';
-                          }}
-                        />
-                      </button>
-                    ))}
-                  </div>
-                )}
+              <div className="grid grid-cols-4 gap-2">
+                {pit.images.map((img: string, idx: number) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      setActiveImageIndex(idx);
+                      setViewerIndex(idx);
+                    }}
+                    title="Click to view"
+                    className="group relative aspect-square rounded-[6px] overflow-hidden border border-gray-200 hover:border-[#6B5FCF] transition-colors"
+                  >
+                    <img
+                      src={img}
+                      alt={`Pit image ${idx + 1}`}
+                      className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-105"
+                      onError={(e) => {
+                        e.currentTarget.src = 'https://via.placeholder.com/100?text=Image';
+                      }}
+                    />
+                    <span className="absolute inset-0 flex items-center justify-center bg-slate-900/0 group-hover:bg-slate-900/35 transition-colors">
+                      <Maximize2 className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                    </span>
+                  </button>
+                ))}
               </div>
             </div>
           )}
@@ -463,27 +668,38 @@ export function PitDetailModalDetails({
                 </svg>
                 Videos ({pit.videos.length})
               </h3>
-              <div className="grid grid-cols-1 gap-3">
+              <div className="grid grid-cols-2 gap-2">
                 {pit.videos.map((video: any, idx: number) => (
-                  <div key={idx} className="relative rounded-xl overflow-hidden border border-gray-200">
-                    <video
-                      src={video}
-                      controls
-                      className="w-full h-48 object-cover"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                    />
-                    <div className="absolute top-2 right-2 bg-black/60 text-white px-2 py-1 rounded text-xs backdrop-blur-sm">
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => setViewerIndex((pit.images?.length || 0) + idx)}
+                    title="Click to play"
+                    className="group relative aspect-video rounded-[6px] overflow-hidden border border-gray-200 bg-slate-100 hover:border-[#6B5FCF] transition-colors"
+                  >
+                    <video src={video} muted preload="metadata" className="w-full h-full object-cover" />
+                    <span className="absolute inset-0 flex items-center justify-center bg-slate-900/20 group-hover:bg-slate-900/40 transition-colors">
+                      <span className="w-10 h-10 rounded-full bg-white/90 flex items-center justify-center shadow">
+                        <Play className="w-4 h-4 text-[#6B5FCF] ml-0.5" fill="#6B5FCF" />
+                      </span>
+                    </span>
+                    <span className="absolute top-1.5 right-1.5 bg-white/90 text-gray-700 px-1.5 py-0.5 rounded-[6px] text-[11px] font-medium">
                       Video {idx + 1}
-                    </div>
-                  </div>
+                    </span>
+                  </button>
                 ))}
               </div>
             </div>
           )}
         </div>
       )}
+
+      <MediaLightbox
+        items={mediaItems}
+        index={viewerIndex}
+        onIndexChange={setViewerIndex}
+        title={pit.name ? `${pit.name} media` : "Pit media"}
+      />
     </div>
   );
 }
