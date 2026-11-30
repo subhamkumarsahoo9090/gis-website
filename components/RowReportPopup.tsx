@@ -456,12 +456,12 @@ function buildRows(
       details: text(item.type),
     })
   );
-  sources.assets.forEach((item) =>
-    pushRow(rows, "Asset", item, place(item), users, {
-      name: text(item.name) || text(item.assetType) || text(item.type) || "Asset",
+  [...(sources.assets || []), ...(sources.surveyPoints || [])].forEach((item) =>
+    pushRow(rows, text(item.assetType) === "—" ? "Asset" : text(item.assetType), item, place(item), users, {
+      name: text(item.name) || text(item.assetType) || text(item.pointType) || "Asset",
       latitude: storedCoord(item, "latitude"),
       longitude: storedCoord(item, "longitude"),
-      details: text(item.assetType || item.type),
+      details: [text(item.pointType), text(item.indicatorType), text(item.splitterType)].filter((part) => part !== "—").join(" · "),
     })
   );
 
@@ -497,9 +497,10 @@ async function loadCatalog(): Promise<Catalog> {
     geoLayerService.getSpans(),
     geoLayerService.getFdpa(),
     geoLayerService.getNetworkAssets(),
+    geoLayerService.getSurveyPoints(),
   ]);
 
-  const [regions, provinces, blocks, userPayload, pits, manholes, trenches, ofc, couplers, blowing, racks, poles, spans, fdps, assets] =
+  const [regions, provinces, blocks, userPayload, pits, manholes, trenches, ofc, couplers, blowing, racks, poles, spans, fdps, assets, surveyPoints] =
     results.map(settledList);
 
   const users: UserRow[] = (results[3].status === "fulfilled" ? asArray((results[3].value as { data?: unknown }).data) : userPayload).map((user: any) => ({
@@ -517,7 +518,7 @@ async function loadCatalog(): Promise<Catalog> {
   const { regionName, cities, blockIndex } = buildPlaces(regions, provinces, blocks);
   const userMap = new Map(users.filter((user) => user._id).map((user) => [user._id, user]));
   const rows = buildRows(
-    { pits, manholes, trenches, ofc, couplers, blowing, racks, poles, spans, fdps, assets },
+    { pits, manholes, trenches, ofc, couplers, blowing, racks, poles, spans, fdps, assets, surveyPoints },
     regionName,
     blockIndex,
     userMap

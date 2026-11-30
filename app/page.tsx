@@ -212,8 +212,22 @@ function HomeContent() {
     load("pole", geoLayerService.getPoles(), setPoleData);
     load("span", geoLayerService.getSpans(), setSpanData);
     load("FDP", geoLayerService.getFdpa(), setFdpaData);
-    load("network asset", geoLayerService.getNetworkAssets(), setNetworkAssets);
     load("landbase", geoLayerService.getLandbases(), setLandbaseData);
+    Promise.allSettled([geoLayerService.getNetworkAssets(), geoLayerService.getSurveyPoints()]).then(([assets, points]) => {
+      const legacy = assets.status === "fulfilled" ? assets.value : [];
+      const survey = points.status === "fulfilled" ? points.value : [];
+      const seen = new Set<string>();
+      setNetworkAssets(
+        [...legacy, ...survey].filter((row) => {
+          const id = String(row?._id || "");
+          const place = `${row?.assetType}|${row?.latitudeExact || row?.latitude}|${row?.longitudeExact || row?.longitude}`;
+          if ((id && seen.has(id)) || seen.has(place)) return false;
+          if (id) seen.add(id);
+          seen.add(place);
+          return true;
+        })
+      );
+    });
   }, []);
 
 

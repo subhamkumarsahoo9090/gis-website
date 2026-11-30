@@ -678,7 +678,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         {layers.FPOI && (
           <PointMarkers kind="fpoi" items={asList(networkAssets).filter((asset) => asset.assetType === "FPOI")} icon={markerIcons.fpoi} popup={(item) => assetPopup("asset", item)} />
         )}
-        {layers["Depth Point"] && (
+        {(layers.Depth || layers["Depth Point"]) && (
           <PointMarkers kind="depth-point" items={pitCoordinate} icon={markerIcons.depthPoint} popup={(item) => assetPopup("depthPoint", item)} />
         )}
         {asList(landbaseData).map((item) => {

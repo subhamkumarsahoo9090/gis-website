@@ -152,17 +152,19 @@ export function describeAsset(kind: string, item: any): AssetView {
         tag: String(item.assetType || "Asset").toUpperCase(),
         subtitle: "View location and media",
         rows: ([
+          ["Type", text(item.pointType)],
           ["Indicator No", text(item.indicatorNumber)],
           ["Indicator Type", text(item.indicatorType)],
           ["Splitter Type", text(item.splitterType)],
         ] as Array<[string, string]>).filter(([, value]) => value !== "—"),
         cards: ([
+          ["Type", text(item.pointType)],
           ["Indicator No", text(item.indicatorNumber)],
           ["Indicator Type", text(item.indicatorType)],
           ["Splitter Type", text(item.splitterType)],
           ["Accuracy", text(item.accuracy, " m")],
         ] as Array<[string, string]>).filter(([, value]) => value !== "—"),
-        exclude: ["assetType", "indicatorNumber", "indicatorType", "splitterType", "accuracy", "latitude", "longitude"],
+        exclude: ["assetType", "pointType", "name", "indicatorNumber", "indicatorType", "splitterType", "accuracy", "latitude", "longitude"],
       };
   }
 }

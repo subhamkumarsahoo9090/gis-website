@@ -33,6 +33,28 @@ class GeoLayerService {
     return (await load(API_ROUTES.ASSETS)).map(withCoords);
   }
 
+  private async points(url: string, assetType: string) {
+    return (await load(url)).map((row) =>
+      withCoords({
+        ...row,
+        assetType: row?.assetType || assetType,
+        name: row?.name || `${assetType}${row?.pointType ? ` ${row.pointType}` : row?.indicatorNumber ? ` ${row.indicatorNumber}` : ""}`.trim(),
+      })
+    );
+  }
+
+  /** Dedicated point collections. These are not stored in /assets. */
+  async getSurveyPoints() {
+    const settled = await Promise.allSettled([
+      this.points(API_ROUTES.FPOIS, "FPOI"),
+      this.points(API_ROUTES.CPES, "CPE"),
+      this.points(API_ROUTES.SPLITTERS, "Splitter"),
+      this.points(API_ROUTES.ROUTE_INDICATORS, "Route Indicator"),
+      this.points(API_ROUTES.FDP_POINTS, "FDP"),
+    ]);
+    return settled.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
+  }
+
   async getLandbases() {
     return (await load(API_ROUTES.LANDBASE)).map(withCoords);
   }
