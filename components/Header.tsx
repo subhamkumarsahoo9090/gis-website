@@ -11,7 +11,7 @@ import { showErrorToast } from "@/utils/toast";
 export function Header() {
   const router = useRouter();
   const pathname = usePathname();
-  const { setMapFocus } = useAuth();
+  const { mapFocus, setMapFocus } = useAuth();
   const [searchValue, setSearchValue] = useState("");
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
@@ -85,6 +85,14 @@ export function Header() {
     if (pathname !== "/") router.push("/");
   };
 
+  const resetSearch = () => {
+    skipLookup.current = true;
+    setSearchValue("");
+    setSearchResults([]);
+    setShowSearchDropdown(false);
+    if (mapFocus?.ephemeral) setMapFocus(null);
+  };
+
   const handleSearch = async (event: React.FormEvent) => {
     event.preventDefault();
     const query = searchValue.trim();
@@ -137,59 +145,72 @@ export function Header() {
             <h1 className="text-base font-bold tracking-tight leading-none">Survey Map</h1>
           </div>
 
-          <form ref={searchRef} onSubmit={handleSearch} className="relative mx-auto w-full max-w-md">
-            <div className="flex h-8 items-center overflow-hidden rounded-[6px] bg-white shadow-sm">
-              <input
-                type="text"
-                value={searchValue}
-                onChange={(event) => {
-                  const next = event.target.value;
-                  setSearchValue(next);
-                  if (next.trim().length < 2) {
-                    setSearchResults([]);
-                    setShowSearchDropdown(false);
-                  }
-                }}
-                onFocus={() => {
-                  if (queryReady && searchResults.length > 0) setShowSearchDropdown(true);
-                }}
-                placeholder="Enter a location"
-                className="h-full min-w-0 flex-1 bg-transparent px-4 text-sm text-gray-900 outline-none placeholder:text-gray-400"
-                aria-label="Enter a location"
-              />
-              <button
-                type="submit"
-                disabled={searching}
-                className="grid h-8 w-9 shrink-0 place-items-center text-gray-500 hover:text-[#534686] disabled:opacity-50"
-                title="Search"
-                aria-label="Search location"
-              >
-                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                </svg>
-              </button>
-            </div>
-
-            {queryReady && showSearchDropdown && searchResults.length > 0 && (
-              <div className="absolute left-0 right-0 top-full z-[9999] mt-1.5 max-h-72 overflow-y-auto rounded-[6px] border border-[#e6e8ee] bg-white shadow-xl">
-                {searchResults.map((place) => (
-                  <button
-                    key={place.id}
-                    type="button"
-                    onClick={() => pointTo(place)}
-                    className="flex w-full items-center gap-2 border-b border-[#f1f2f4] px-3 py-2 text-left last:border-0 hover:bg-[#f6f7f9]"
-                  >
-                    <svg className="h-4 w-4 shrink-0 text-red-600" viewBox="0 0 24 32" aria-hidden="true">
-                      <path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="currentColor" />
-                      <circle cx="12" cy="12" r="4.5" fill="#fff" />
-                    </svg>
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium text-gray-900">{place.name}</span>
-                      {place.detail && <span className="block truncate text-[11px] text-gray-500">{place.detail}</span>}
-                    </span>
-                  </button>
-                ))}
+          <form ref={searchRef} onSubmit={handleSearch} className="mx-auto flex w-full max-w-lg items-center gap-2">
+            <div className="relative min-w-0 flex-1">
+              <div className="flex h-8 items-center overflow-hidden rounded-[6px] bg-white shadow-sm">
+                <input
+                  type="text"
+                  value={searchValue}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setSearchValue(next);
+                    if (next.trim().length < 2) {
+                      setSearchResults([]);
+                      setShowSearchDropdown(false);
+                    }
+                  }}
+                  onFocus={() => {
+                    if (queryReady && searchResults.length > 0) setShowSearchDropdown(true);
+                  }}
+                  placeholder="Enter a location"
+                  className="h-full min-w-0 flex-1 bg-transparent px-4 text-sm text-gray-900 outline-none placeholder:text-gray-400"
+                  aria-label="Enter a location"
+                />
+                <button
+                  type="submit"
+                  disabled={searching}
+                  className="grid h-8 w-9 shrink-0 place-items-center text-gray-500 hover:text-[#534686] disabled:opacity-50"
+                  title="Search"
+                  aria-label="Search location"
+                >
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                  </svg>
+                </button>
               </div>
+
+              {queryReady && showSearchDropdown && searchResults.length > 0 && (
+                <div className="absolute left-0 right-0 top-full z-[9999] mt-1.5 max-h-72 overflow-y-auto rounded-[6px] border border-[#e6e8ee] bg-white shadow-xl">
+                  {searchResults.map((place) => (
+                    <button
+                      key={place.id}
+                      type="button"
+                      onClick={() => pointTo(place)}
+                      className="flex w-full items-center gap-2 border-b border-[#f1f2f4] px-3 py-2 text-left last:border-0 hover:bg-[#f6f7f9]"
+                    >
+                      <svg className="h-4 w-4 shrink-0 text-red-600" viewBox="0 0 24 32" aria-hidden="true">
+                        <path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="currentColor" />
+                        <circle cx="12" cy="12" r="4.5" fill="#fff" />
+                      </svg>
+                      <span className="min-w-0">
+                        <span className="block truncate text-sm font-medium text-gray-900">{place.name}</span>
+                        {place.detail && <span className="block truncate text-[11px] text-gray-500">{place.detail}</span>}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            {searchValue && (
+              <button
+                type="button"
+                onClick={resetSearch}
+                className="h-8 shrink-0 rounded-[6px] border border-white/40 bg-white/10 px-3 text-[12px] font-medium text-white hover:bg-white/20"
+                title="Reset"
+                aria-label="Reset search"
+              >
+                Reset
+              </button>
             )}
           </form>
         

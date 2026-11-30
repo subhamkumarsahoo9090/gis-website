@@ -17,6 +17,7 @@ import { geoLayerService } from "@/services/geoLayer.service";
 import { blockCodeText, refId, refLabel } from "@/lib/refId";
 import { formatWhen } from "@/utils/formatDate";
 import { showErrorToast } from "@/utils/toast";
+import { buildKml, buildShapefileZip, type ReportPoint } from "@/lib/geoExport";
 
 type RegionRow = { _id: string; name: string };
 type CityRow = { _id: string; name: string; regionId: string };
@@ -81,21 +82,43 @@ type DurationKey = (typeof DURATION_OPTIONS)[number]["value"];
 
 const PAGE_SIZE = 8;
 
-type ReportFormat = "xlsx" | "csv" | "pdf";
+type ReportFormat = "xlsx" | "csv" | "pdf" | "shp" | "kml";
 
 const REPORT_FORMATS: { id: ReportFormat; label: string; ext: string }[] = [
   { id: "xlsx", label: "Excel", ext: ".xlsx" },
   { id: "csv", label: "CSV", ext: ".csv" },
   { id: "pdf", label: "PDF", ext: ".pdf" },
+  { id: "shp", label: "SHP", ext: ".zip" },
+  { id: "kml", label: "KML", ext: ".kml" },
 ];
 
-function saveTextFile(text: string, name: string, type: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = name;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+function saveTextFile(text: string, name: string, type: string) {
+  saveBlob(new Blob([text], { type }), name);
+}
+
+function reportPoints(rows: ReportRow[]): ReportPoint[] {
+  return rows.map((row) => ({
+    entityType: row.entityType,
+    name: row.name,
+    region: row.region,
+    city: row.city,
+    block: row.block,
+    user: row.user,
+    created: formatWhen(row.createdAt),
+    latitude: row.latitude,
+    longitude: row.longitude,
+    accuracy: row.accuracy == null ? "" : String(row.accuracy),
+    details: row.details,
+  }));
 }
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
@@ -782,6 +805,26 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
         saveTextFile(csv, `${base}.csv`, "text/csv;charset=utf-8");
         return;
       }
+      if (format === "kml") {
+        const kml = buildKml(reportPoints(rows), base);
+        if (!kml) {
+          showErrorToast("No coordinates to export as KML.");
+          return;
+        }
+        saveTextFile(kml, `${base}.kml`, "application/vnd.google-earth.kml+xml");
+        return;
+      }
+      if (format === "shp") {
+        const zip = buildShapefileZip(reportPoints(rows), base);
+        if (!zip) {
+          showErrorToast("No coordinates to export as SHP.");
+          return;
+        }
+        const bytes = new Uint8Array(zip.byteLength);
+        bytes.set(zip);
+        saveBlob(new Blob([bytes], { type: "application/zip" }), `${base}.zip`);
+        return;
+      }
       const { jsPDF } = await import("jspdf");
       const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
       const columns = [90, 90, 80, 80, 70, 70, 90, 90, 55, 55, 50, 120];
@@ -1134,7 +1177,7 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
       {formatFor && (
         <div className="fixed inset-0 z-[6100] flex items-center justify-center p-4">
           <button type="button" aria-label="Cancel format" className="absolute inset-0 bg-slate-900/40" onClick={() => setFormatFor(null)} />
-          <div role="dialog" aria-label="Choose report format" className="relative w-full max-w-[340px] overflow-hidden rounded-[8px] border border-[#e6e8ee] bg-white shadow-2xl">
+          <div role="dialog" aria-label="Choose report format" className="relative w-full max-w-[420px] overflow-hidden rounded-[8px] border border-[#e6e8ee] bg-white shadow-2xl">
             <div className="h-1 bg-gradient-to-r from-[#6B5FCF] via-indigo-500 to-sky-400" />
             <div className="px-4 py-4">
               <h3 className="text-sm font-semibold text-gray-900">Choose a file format</h3>

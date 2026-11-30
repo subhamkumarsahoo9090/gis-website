@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { GeoJSON, Marker, Rectangle, useMap } from "react-leaflet";
 import L from "leaflet";
 import { useAuth } from "@/context/contextProvider";
+import { loadView } from "@/lib/viewState";
 
 const searchPin = L.divIcon({
   className: "search-pin",
@@ -23,6 +24,7 @@ const BOUNDARY_STYLE = {
 export function AreaFocusLayer() {
   const map = useMap();
   const { mapFocus } = useAuth();
+  const searchWasOpen = useRef(false);
 
   // Keep Leaflet's cached size in sync with the container (sidebar toggle, route change).
   useEffect(() => {
@@ -38,13 +40,24 @@ export function AreaFocusLayer() {
   // Jump to the area once the container has a real size. A saved camera from a
   // half-drawn map can sit far outside the boundary, so that view is replaced.
   useEffect(() => {
-    if (!mapFocus) return;
+    if (mapFocus?.ephemeral) searchWasOpen.current = true;
+    const returnFromSearch = searchWasOpen.current && !mapFocus?.ephemeral;
+    if (!mapFocus && !returnFromSearch) return;
     let frame = 0;
     let timer = 0;
     const place = () => {
       const container = map.getContainer();
       if (container.clientWidth < 80 || container.clientHeight < 80) return;
       map.invalidateSize({ pan: false });
+      if (returnFromSearch && !mapFocus) {
+        searchWasOpen.current = false;
+        const saved = loadView().map;
+        if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lng) && Number.isFinite(saved.zoom)) {
+          map.flyTo([saved.lat, saved.lng], saved.zoom, { animate: true, duration: 0.6 });
+        }
+        return;
+      }
+      if (!mapFocus) return;
       if (mapFocus.point) {
         const [[south, west], [north, east]] = mapFocus.bounds;
         const span = Math.max(Math.abs(north - south), Math.abs(east - west));
@@ -52,6 +65,7 @@ export function AreaFocusLayer() {
         map.flyTo(mapFocus.point, zoom, { animate: true, duration: 0.6 });
         return;
       }
+      searchWasOpen.current = false;
       const [[south, west], [north, east]] = mapFocus.bounds;
       const center = map.getCenter();
       const inside =
