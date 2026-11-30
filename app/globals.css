@@ -68,6 +68,11 @@ body {
   display: none; /* Chrome, Safari */
 }
 
+.leaflet-div-icon.search-pin {
+  background: transparent;
+  border: none;
+}
+
 @media (min-width: 720px) {
   body.external-data-open .leaflet-right {
     right: 360px;

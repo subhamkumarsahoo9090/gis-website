@@ -1,8 +1,16 @@
 "use client";
 
 import { useEffect } from "react";
-import { GeoJSON, Rectangle, useMap } from "react-leaflet";
+import { GeoJSON, Marker, Rectangle, useMap } from "react-leaflet";
+import L from "leaflet";
 import { useAuth } from "@/context/contextProvider";
+
+const searchPin = L.divIcon({
+  className: "search-pin",
+  iconSize: [28, 36],
+  iconAnchor: [14, 34],
+  html: `<svg xmlns="http://www.w3.org/2000/svg" width="28" height="36" viewBox="0 0 24 32" aria-hidden="true"><path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="#e11d48"/><circle cx="12" cy="12" r="4.5" fill="#fff"/></svg>`,
+});
 
 const BOUNDARY_STYLE = {
   color: "#6B5FCF",
@@ -37,6 +45,13 @@ export function AreaFocusLayer() {
       const container = map.getContainer();
       if (container.clientWidth < 80 || container.clientHeight < 80) return;
       map.invalidateSize({ pan: false });
+      if (mapFocus.point) {
+        const [[south, west], [north, east]] = mapFocus.bounds;
+        const span = Math.max(Math.abs(north - south), Math.abs(east - west));
+        const zoom = span < 0.08 ? 18 : span < 0.2 ? 15 : span < 0.8 ? 12 : span < 2 ? 9 : 7;
+        map.flyTo(mapFocus.point, zoom, { animate: true, duration: 0.6 });
+        return;
+      }
       const [[south, west], [north, east]] = mapFocus.bounds;
       const center = map.getCenter();
       const inside =
@@ -55,12 +70,22 @@ export function AreaFocusLayer() {
     };
   }, [map, mapFocus]);
 
-  if (!mapFocus?.showBoundary) return null;
+  if (!mapFocus) return null;
 
   const key = `${mapFocus.id}-${mapFocus.requestedAt}`;
-  return mapFocus.geojson ? (
+  const boundary = !mapFocus.showBoundary ? null : mapFocus.geojson ? (
     <GeoJSON key={key} data={mapFocus.geojson} style={BOUNDARY_STYLE} interactive={false} />
   ) : (
     <Rectangle key={key} bounds={mapFocus.bounds} pathOptions={BOUNDARY_STYLE} interactive={false} />
+  );
+  const pin = mapFocus.point ? (
+    <Marker key={`${key}-pin`} position={mapFocus.point} icon={searchPin} interactive={false} zIndexOffset={1000} />
+  ) : null;
+  if (!boundary && !pin) return null;
+  return (
+    <>
+      {boundary}
+      {pin}
+    </>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, ReactNode, Dispatch, SetStateAction } from "react";
+import React, { createContext, useContext, useEffect, useRef, useState, ReactNode, Dispatch, SetStateAction } from "react";
 import { isSavedMapFocus, loadView, saveView } from "@/lib/viewState";
 
 export interface MapFocus {
@@ -10,6 +10,9 @@ export interface MapFocus {
   geojson: any | null;
   showBoundary: boolean;
   requestedAt: number;
+  /** Place pin from the header search. Not saved, so a refresh returns to the previous map. */
+  point?: [number, number];
+  ephemeral?: boolean;
   /** Set only when this focus was restored from the last visit, so the map keeps its saved zoom. */
   restoreView?: boolean;
 }
@@ -115,14 +118,26 @@ export const AppContextProvider = ({ children }: { children: ReactNode }) => {
     if (saved.landbaseVisible && typeof saved.landbaseVisible === "object") {
       setLandbaseVisible(saved.landbaseVisible);
     }
-    if (isSavedMapFocus(saved.mapFocus)) {
+    if (isSavedMapFocus(saved.mapFocus) && !saved.mapFocus.id.startsWith("search:")) {
       setMapFocus({ ...saved.mapFocus, geojson: saved.mapFocus.geojson ?? null, restoreView: true });
     }
     setViewReady(true);
   }, []);
 
+  const searchWasOpen = useRef(false);
   useEffect(() => {
     if (!viewReady) return;
+    if (mapFocus?.ephemeral) {
+      searchWasOpen.current = true;
+      saveView({ layers, landbaseVisible });
+      return;
+    }
+    const keepSavedFocus = !mapFocus && searchWasOpen.current;
+    searchWasOpen.current = false;
+    if (keepSavedFocus) {
+      saveView({ layers, landbaseVisible });
+      return;
+    }
     saveView({
       layers,
       landbaseVisible,

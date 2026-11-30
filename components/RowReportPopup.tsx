@@ -80,6 +80,23 @@ const DURATION_OPTIONS = [
 type DurationKey = (typeof DURATION_OPTIONS)[number]["value"];
 
 const PAGE_SIZE = 8;
+
+type ReportFormat = "xlsx" | "csv" | "pdf";
+
+const REPORT_FORMATS: { id: ReportFormat; label: string; ext: string }[] = [
+  { id: "xlsx", label: "Excel", ext: ".xlsx" },
+  { id: "csv", label: "CSV", ext: ".csv" },
+  { id: "pdf", label: "PDF", ext: ".pdf" },
+];
+
+function saveTextFile(text: string, name: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  URL.revokeObjectURL(url);
+}
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const inputClass =
@@ -572,6 +589,7 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
   const [customTo, setCustomTo] = useState(toIso(initial.to));
   const [page, setPage] = useState(1);
   const [exporting, setExporting] = useState(false);
+  const [formatFor, setFormatFor] = useState<ReportRow[] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -598,11 +616,16 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     panelRef.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      if (formatFor) {
+        setFormatFor(null);
+        return;
+      }
+      onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, formatFor]);
 
   const cities = useMemo(
     () => (catalog?.cities || []).filter((city) => !regionId || city.regionId === regionId),
@@ -711,46 +734,76 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
     setPage(1);
   };
 
-  const generate = async (rows: ReportRow[]) => {
+  const generate = async (rows: ReportRow[], format: ReportFormat) => {
     if (!rows.length || exporting) return;
+    const headers = [
+      "Entity Type",
+      "Name",
+      "Region",
+      "City",
+      "Block",
+      "User",
+      "Created On",
+      "Updated On",
+      "Lat",
+      "Long",
+      "Accuracy",
+      "Details",
+    ];
+    const body = rows.map((row) => [
+      row.entityType,
+      row.name,
+      row.region,
+      row.city,
+      row.block,
+      row.user,
+      formatWhen(row.createdAt),
+      formatWhen(row.updatedAt),
+      row.latitude,
+      row.longitude,
+      row.accuracy == null ? "" : String(row.accuracy),
+      row.details,
+    ]);
+    const region = (selectedRegion?.name || "All").replace(/\s+/g, "_");
+    const base = `Row_Report_${region}_${formatDay(range.from)}_${formatDay(range.to)}`;
     try {
       setExporting(true);
-      const writeExcelFile = (await import("write-excel-file/browser")).default;
-      const headers = [
-        "Entity Type",
-        "Name",
-        "Region",
-        "City",
-        "Block",
-        "User",
-        "Created On",
-        "Updated On",
-        "Lat",
-        "Long",
-        "Accuracy",
-        "Details",
-      ];
-      const sheet = [
-        headers,
-        ...rows.map((row) => [
-          row.entityType,
-          row.name,
-          row.region,
-          row.city,
-          row.block,
-          row.user,
-          formatWhen(row.createdAt),
-          formatWhen(row.updatedAt),
-          row.latitude,
-          row.longitude,
-          row.accuracy == null ? "" : row.accuracy,
-          row.details,
-        ]),
-      ];
-      const region = (selectedRegion?.name || "All").replace(/\s+/g, "_");
-      await writeExcelFile(sheet, { sheet: "Row Report" }).toFile(
-        `Row_Report_${region}_${formatDay(range.from)}_${formatDay(range.to)}.xlsx`
-      );
+      setFormatFor(null);
+      if (format === "xlsx") {
+        const writeExcelFile = (await import("write-excel-file/browser")).default;
+        await writeExcelFile([headers, ...body], { sheet: "Row Report" }).toFile(`${base}.xlsx`);
+        return;
+      }
+      if (format === "csv") {
+        const csv = [headers, ...body]
+          .map((line) => line.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
+          .join("\n");
+        saveTextFile(csv, `${base}.csv`, "text/csv;charset=utf-8");
+        return;
+      }
+      const { jsPDF } = await import("jspdf");
+      const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+      const columns = [90, 90, 80, 80, 70, 70, 90, 90, 55, 55, 50, 120];
+      let y = 36;
+      doc.setFontSize(12);
+      doc.text("Export Report", 28, 24);
+      doc.setFontSize(7);
+      const drawRow = (cells: string[], bold: boolean) => {
+        if (y > 540) {
+          doc.addPage();
+          y = 28;
+        }
+        let x = 28;
+        doc.setFont("helvetica", bold ? "bold" : "normal");
+        cells.forEach((cell, index) => {
+          doc.text(String(cell || "—").slice(0, 22), x, y, { maxWidth: columns[index] - 6 });
+          x += columns[index];
+        });
+        y += 14;
+      };
+      drawRow(headers, true);
+      body.forEach((line) => drawRow(line, false));
+      doc.save(`${base}.pdf`);
     } catch (error) {
       console.error("Row report export failed:", error);
       showErrorToast("Couldn't generate the report.");
@@ -1059,7 +1112,7 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
               disabled={(!visible.length && !catalog?.rows.length) || exporting}
               onClick={() => {
                 if (visible.length) {
-                  generate(visible);
+                  setFormatFor(visible);
                   return;
                 }
                 if (!catalog?.rows.length) return;
@@ -1068,7 +1121,7 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
                 setUserId("all");
                 setEntityType("all");
                 coverWithDataDates(catalog.rows);
-                generate(catalog.rows);
+                setFormatFor(catalog.rows);
               }}
               className="h-9 rounded-[6px] bg-gradient-to-r from-[#6B5FCF] to-indigo-500 px-4 text-sm font-semibold text-white shadow-md shadow-indigo-200 transition-all hover:from-[#5a4fbf] hover:to-indigo-600 disabled:opacity-50"
             >
@@ -1077,6 +1130,41 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
           )}
         </div>
       </aside>
+      {formatFor && (
+        <div className="fixed inset-0 z-[6100] flex items-center justify-center p-4">
+          <button type="button" aria-label="Cancel format" className="absolute inset-0 bg-slate-900/40" onClick={() => setFormatFor(null)} />
+          <div role="dialog" aria-label="Choose report format" className="relative w-full max-w-[340px] overflow-hidden rounded-[8px] border border-[#e6e8ee] bg-white shadow-2xl">
+            <div className="h-1 bg-gradient-to-r from-[#6B5FCF] via-indigo-500 to-sky-400" />
+            <div className="px-4 py-4">
+              <h3 className="text-sm font-semibold text-gray-900">Choose a file format</h3>
+              <p className="mt-1 text-[13px] text-gray-500">Pick the extension for this report. This is asked every time.</p>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {REPORT_FORMATS.map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    disabled={exporting}
+                    onClick={() => generate(formatFor, option.id)}
+                    className="rounded-[6px] border border-[#e6e8ee] bg-white px-2 py-2 text-center hover:border-[#6B5FCF] hover:bg-[#f5f3ff] disabled:opacity-50"
+                  >
+                    <span className="block text-sm font-semibold text-gray-900">{option.label}</span>
+                    <span className="block text-[11px] text-gray-500">{option.ext}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="mt-4 flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setFormatFor(null)}
+                  className="h-8 rounded-[6px] border border-[#e6e8ee] bg-white px-3 text-sm font-semibold text-gray-700 hover:bg-[#f6f7f9]"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>,
     document.body
   );

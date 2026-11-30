@@ -239,6 +239,9 @@ function sameCamera(
 /** Tracks the camera without re-rendering the markers. A parent setState on moveend rebuilds every popup and Leaflet pans again. */
 function MapCamera() {
   const map = useMap();
+  const { mapFocus } = useAuth();
+  const ephemeral = useRef(false);
+  ephemeral.current = Boolean(mapFocus?.ephemeral);
   const [coordinates, setCoordinates] = useState(() => {
     const center = map.getCenter();
     return { lat: center.lat, lng: center.lng, zoom: map.getZoom() };
@@ -257,6 +260,7 @@ function MapCamera() {
       );
       const saved = loadView().map;
       const layer = saved?.layer || "default";
+      if (ephemeral.current) return;
       if (!saved || !sameCamera(saved, center.lat, center.lng, zoom)) {
         saveView({ map: { lat: center.lat, lng: center.lng, zoom, layer } });
       }

@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { SupportPanel } from "./SupportPanel";
 import { authService } from "@/services/auth.service";
 import { useAuth } from "@/context/contextProvider";
-import { coverLocation, searchLocations, type LocationHit } from "@/utils/geocodeArea";
+import { searchLocations, type LocationHit } from "@/utils/geocodeArea";
 import { showErrorToast } from "@/utils/toast";
 
 export function Header() {
@@ -20,6 +20,8 @@ export function Header() {
   const [showSupport, setShowSupport] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const skipLookup = useRef(false);
+  const searchRef = useRef<HTMLFormElement>(null);
+  const queryReady = searchValue.trim().length >= 2;
 
   useEffect(() => {
     const query = searchValue.trim();
@@ -49,27 +51,38 @@ export function Header() {
     };
   }, [searchValue]);
 
-  const pointTo = async (place: LocationHit) => {
+  useEffect(() => {
+    if (!showSearchDropdown) return;
+    const close = (event: MouseEvent) => {
+      if (!searchRef.current?.contains(event.target as Node)) setShowSearchDropdown(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowSearchDropdown(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [showSearchDropdown]);
+
+  const pointTo = (place: LocationHit) => {
     skipLookup.current = true;
     setSearchValue(place.name);
     setShowSearchDropdown(false);
-    setSearching(true);
-    try {
-      const covered = await coverLocation(place);
-      setMapFocus({
-        id: `search:${covered.id}`,
-        label: covered.name,
-        bounds: covered.bounds,
-        geojson: covered.geojson ?? null,
-        showBoundary: true,
-        requestedAt: Date.now(),
-      });
-      if (pathname !== "/") router.push("/");
-    } catch {
-      showErrorToast("Couldn't open that area on the map.");
-    } finally {
-      setSearching(false);
-    }
+    const [[south, west], [north, east]] = place.bounds;
+    setMapFocus({
+      id: `search:${place.id}`,
+      label: place.name,
+      bounds: place.bounds,
+      geojson: null,
+      showBoundary: false,
+      point: [(south + north) / 2, (west + east) / 2],
+      ephemeral: true,
+      requestedAt: Date.now(),
+    });
+    if (pathname !== "/") router.push("/");
   };
 
   const handleSearch = async (event: React.FormEvent) => {
@@ -124,13 +137,22 @@ export function Header() {
             <h1 className="text-base font-bold tracking-tight leading-none">Survey Map</h1>
           </div>
 
-          <form onSubmit={handleSearch} className="relative mx-auto w-full max-w-md">
+          <form ref={searchRef} onSubmit={handleSearch} className="relative mx-auto w-full max-w-md">
             <div className="flex h-8 items-center overflow-hidden rounded-[6px] bg-white shadow-sm">
               <input
                 type="text"
                 value={searchValue}
-                onChange={(event) => setSearchValue(event.target.value)}
-                onFocus={() => searchResults.length > 0 && setShowSearchDropdown(true)}
+                onChange={(event) => {
+                  const next = event.target.value;
+                  setSearchValue(next);
+                  if (next.trim().length < 2) {
+                    setSearchResults([]);
+                    setShowSearchDropdown(false);
+                  }
+                }}
+                onFocus={() => {
+                  if (queryReady && searchResults.length > 0) setShowSearchDropdown(true);
+                }}
                 placeholder="Enter a location"
                 className="h-full min-w-0 flex-1 bg-transparent px-4 text-sm text-gray-900 outline-none placeholder:text-gray-400"
                 aria-label="Enter a location"
@@ -148,7 +170,7 @@ export function Header() {
               </button>
             </div>
 
-            {showSearchDropdown && searchResults.length > 0 && (
+            {queryReady && showSearchDropdown && searchResults.length > 0 && (
               <div className="absolute left-0 right-0 top-full z-[9999] mt-1.5 max-h-72 overflow-y-auto rounded-[6px] border border-[#e6e8ee] bg-white shadow-xl">
                 {searchResults.map((place) => (
                   <button
@@ -157,6 +179,10 @@ export function Header() {
                     onClick={() => pointTo(place)}
                     className="flex w-full items-center gap-2 border-b border-[#f1f2f4] px-3 py-2 text-left last:border-0 hover:bg-[#f6f7f9]"
                   >
+                    <svg className="h-4 w-4 shrink-0 text-red-600" viewBox="0 0 24 32" aria-hidden="true">
+                      <path d="M12 0C5.4 0 0 5.4 0 12c0 9 12 20 12 20s12-11 12-20C24 5.4 18.6 0 12 0z" fill="currentColor" />
+                      <circle cx="12" cy="12" r="4.5" fill="#fff" />
+                    </svg>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-medium text-gray-900">{place.name}</span>
                       {place.detail && <span className="block truncate text-[11px] text-gray-500">{place.detail}</span>}
@@ -172,7 +198,10 @@ export function Header() {
           <button
             className="relative p-1 rounded-[6px] hover:bg-white/15 group transition"
             title="Customer Support"
-            onClick={() => setShowSupport((v) => !v)}
+            onClick={() => {
+              setShowSearchDropdown(false);
+              setShowSupport((v) => !v);
+            }}
           >
             <svg className="w-5 h-5 text-white transition" fill="currentColor" viewBox="0 0 24 24">
               <path d="M12 2C6.48 2 2 6.48 2 12c0 4.41 3.59 8 8 8 1.85 0 3.55-.63 4.9-1.69l3.87 1.01a1 1 0 001.22-1.22l-1.01-3.87A7.963 7.963 0 0022 12c0-5.52-4.48-10-10-10zm-1 14h-2v-2h2v2zm0-4h-2V7h2v5z" />
@@ -194,7 +223,10 @@ export function Header() {
           
           <div className="relative">
             <button 
-              onClick={() => setIsProfileOpen(!isProfileOpen)}
+              onClick={() => {
+                setShowSearchDropdown(false);
+                setIsProfileOpen(!isProfileOpen);
+              }}
               className="p-1.5 hover:bg-white/20 rounded-[6px] transition-colors duration-200 border border-white/40" 
               title="Profile"
             >
