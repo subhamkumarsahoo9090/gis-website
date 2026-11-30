@@ -19,27 +19,7 @@ import { pitCoordinatesService } from "@/services/pitCoordinates.service";
 import { blowingManholesService } from "@/services/blowingManholes.service";
 import { rackService, Rack } from "@/services/rack.service";
 import { geoLayerService } from "@/services/geoLayer.service";
-
-
-
-function readNum(value: any): number {
-  if (value == null || value === "") return NaN;
-  if (typeof value === "object") {
-    return value.$numberDecimal != null ? parseFloat(value.$numberDecimal) : NaN;
-  }
-  return typeof value === "number" ? value : parseFloat(value);
-}
-
-function readPoint(point: any) {
-  if (!point || typeof point !== "object") return null;
-  const latitude = readNum(point.latitude);
-  const longitude = readNum(point.longitude);
-  return {
-    ...point,
-    ...(Number.isFinite(latitude) ? { latitude } : {}),
-    ...(Number.isFinite(longitude) ? { longitude } : {}),
-  };
-}
+import { withExactCoords } from "@/lib/coord";
 
 const MapView = dynamic(() => import("@/components/MapView"), {
   ssr: false,
@@ -74,13 +54,7 @@ function HomeContent() {
       try {
         const response = await pitService.getPits();
    
-        let res=response.data.map((item: any) => {
-          return {
-            ...item,
-            latitude: parseFloat(item.latitude.$numberDecimal),
-            longitude: parseFloat(item.longitude.$numberDecimal)
-          }
-        })
+        const res = response.data.map((item: any) => withExactCoords(item));
         setPitData(res);
         // showSuccessToast('Pit data loaded successfully!');
       } catch (error) {
@@ -98,12 +72,10 @@ function HomeContent() {
     const fetchAllManHoles = async () => {
       try {
         const response = await manholeService.getAllManHoles()
-        let res=response.data.data.map((item: any) => {
-          return {
-            ...item,
-            pit: {...item.pit,latitude: parseFloat(item.pit.latitude.$numberDecimal), longitude: parseFloat(item.pit.longitude.$numberDecimal)},
-          }
-        })
+        const res = response.data.data.map((item: any) => ({
+          ...item,
+          pit: withExactCoords(item.pit),
+        }));
         setManholeData(res);
 
         // showSuccessToast('Manhole data loaded successfully!');
@@ -122,21 +94,11 @@ function HomeContent() {
     const fetchAllOFCs = async () => {
       try {
         const response = await ofcService.getAllOFCs();
-             let res= response.data.data.map((item:any)=>{
-              return({
-                ...item,
-                endManholePit: item.endManholePit ? {
-                  ...item.endManholePit,
-                  latitude: parseFloat(item.endManholePit.latitude.$numberDecimal), 
-                  longitude: parseFloat(item.endManholePit.longitude.$numberDecimal)
-                } : null,
-                startManholePit: item.startManholePit ? {
-                  ...item.startManholePit,
-                  latitude: parseFloat(item.startManholePit.latitude.$numberDecimal), 
-                  longitude: parseFloat(item.startManholePit.longitude.$numberDecimal)
-                } : null
-              })
-             })
+             const res = response.data.data.map((item: any) => ({
+              ...item,
+              endManholePit: withExactCoords(item.endManholePit),
+              startManholePit: withExactCoords(item.startManholePit),
+             }));
         setOfcData(res);
         // showSuccessToast('OFC data loaded successfully!');
       } catch (error) {
@@ -154,14 +116,12 @@ function HomeContent() {
     const fetchAllTrenches = async () => {
       try {
         const response = await trenchService.getAllTrenches();
-        const res=response.data.data.map((item: any) => {
-          return {
-            ...item,
-            startPit: readPoint(item.startPit),
-            endPit: readPoint(item.endPit),
-            coordinates: Array.isArray(item.coordinates) ? item.coordinates.map((coord: any) => readPoint(coord)).filter(Boolean) : [],
-          }
-        })
+        const res = response.data.data.map((item: any) => ({
+          ...item,
+          startPit: withExactCoords(item.startPit),
+          endPit: withExactCoords(item.endPit),
+          coordinates: Array.isArray(item.coordinates) ? item.coordinates.map((coord: any) => withExactCoords(coord)).filter(Boolean) : [],
+        }));
         setTrenchData(res);
         // showSuccessToast('Trench data loaded successfully!');
       } catch (error) {
@@ -179,12 +139,10 @@ function HomeContent() {
     const fetchAllCouplers = async () => {
       try {
         const response = await couplerService.getAllCouplers();
-        let res=response.data.data.map((item: any) => {
-          return {
-            ...item,
-            pit: {...item.pit,latitude: parseFloat(item.pit.latitude.$numberDecimal), longitude: parseFloat(item.pit.longitude.$numberDecimal)},
-          }
-        })
+        const res = response.data.data.map((item: any) => ({
+          ...item,
+          pit: withExactCoords(item.pit),
+        }));
         setCouplerData(res);
         // showSuccessToast('Coupler data loaded successfully!');
       } catch (error) {
@@ -201,15 +159,11 @@ function HomeContent() {
     const fetchAllPitCoordinate = async () => {
       try {
         const response = await pitCoordinatesService.getAllPitCoordinate();
-        let res=response.data.data.map((item: any) => {
-          return {
-            ...item,
-            latitude: readNum(item.latitude),
-            longitude: readNum(item.longitude),
-            prevCoordinate: readPoint(item.prevCoordinate),
-            nextCoordinate: readPoint(item.nextCoordinate),
-          }
-        })
+        const res = response.data.data.map((item: any) => ({
+          ...withExactCoords(item),
+          prevCoordinate: withExactCoords(item.prevCoordinate),
+          nextCoordinate: withExactCoords(item.nextCoordinate),
+        }));
 
         setPitCoordinate(res);
         // showSuccessToast('Pit coordinate data loaded successfully!');
@@ -226,9 +180,7 @@ function HomeContent() {
     const fetchAllBlowingManholes = async () => {
       try {
         const response = await blowingManholesService.getAllBlowingManholes();
-        let res=response.data.map((item:any)=>{
-          return({...item,latitude: parseFloat(item.latitude.$numberDecimal), longitude: parseFloat(item.longitude.$numberDecimal)})
-        })
+        const res = response.data.map((item: any) => withExactCoords(item));
         setBlowingManholes(res);
         // showSuccessToast('Blowing manhole data loaded successfully!');
       } catch (error) {

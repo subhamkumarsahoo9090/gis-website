@@ -1,6 +1,7 @@
-import { useState } from "react";
 import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
+import { SpecCards } from "./DetailBits";
+import { collectMedia } from "@/lib/media";
 
 interface TrenchDetailModalDetailsProps {
   trench: any;
@@ -23,27 +24,19 @@ export function TrenchDetailModalDetails({
   handleVideoUpload,
   handleUploadMedia,
 }: TrenchDetailModalDetailsProps) {
+  const media = collectMedia(trench);
+  const startMedia = collectMedia(trench.startPit);
+  const endMedia = collectMedia(trench.endPit);
   return (
-    <div className="space-y-6">
-      {/* Specifications Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-xl border border-orange-200">
-          <p className="text-sm text-orange-700 font-semibold mb-1">Height</p>
-          <p className="text-2xl font-bold text-gray-900">{trench.trenchHeight || 0}m</p>
-        </div>
-        <div className="bg-gradient-to-br from-red-50 to-red-100 p-4 rounded-xl border border-red-200">
-          <p className="text-sm text-red-700 font-semibold mb-1">Width</p>
-          <p className="text-2xl font-bold text-gray-900">{trench.trenchWidth || 0}m</p>
-        </div>
-        <div className="bg-gradient-to-br from-yellow-50 to-yellow-100 p-4 rounded-xl border border-yellow-200">
-          <p className="text-sm text-yellow-700 font-semibold mb-1">Length</p>
-          <p className="text-2xl font-bold text-gray-900">{trench.trenchLength || 0}m</p>
-        </div>
-        <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-xl border border-green-200">
-          <p className="text-sm text-green-700 font-semibold mb-1">Ducts</p>
-          <p className="text-2xl font-bold text-gray-900">{trench.numberOfDucts || 0}</p>
-        </div>
-      </div>
+    <div className="space-y-5">
+      <SpecCards
+        items={[
+          { label: "Height", value: `${trench.trenchHeight || 0}m` },
+          { label: "Width", value: `${trench.trenchWidth || 0}m` },
+          { label: "Length", value: `${trench.trenchLength || 0}m` },
+          { label: "Ducts", value: String(trench.numberOfDucts || 0) },
+        ]}
+      />
 
       {/* Detailed Info */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -91,10 +84,10 @@ export function TrenchDetailModalDetails({
           <h3 className="font-bold text-lg text-gray-800">Pit Information</h3>
           <div className="space-y-4">
             {/* Start Pit */}
-            <div className="bg-gradient-to-r from-blue-50 to-indigo-50 p-4 rounded-xl border border-blue-200">
+            <div className="bg-white p-3 rounded-[6px] border border-[#e6e8ee]">
               <div className="flex items-center gap-3 mb-3">
-                <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center">
-                  <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="w-8 h-8 rounded-[6px] bg-[#6B5FCF]/10 text-[#6B5FCF] flex items-center justify-center">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
                   </svg>
                 </div>
@@ -120,10 +113,10 @@ export function TrenchDetailModalDetails({
             </div>
 
             {/* End Pit */}
-            <div className="bg-gradient-to-r from-green-50 to-emerald-50 p-4 rounded-xl border border-green-200">
+            <div className="bg-white p-3 rounded-[6px] border border-[#e6e8ee]">
               <div className="flex items-center gap-3 mb-3">
-                <div className="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center">
-                  <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <div className="w-8 h-8 rounded-[6px] bg-[#6B5FCF]/10 text-[#6B5FCF] flex items-center justify-center">
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
                   </svg>
                 </div>
@@ -155,7 +148,7 @@ export function TrenchDetailModalDetails({
       {trench.isAcquire && (
         <div className="space-y-4">
           <h3 className="font-bold text-lg text-gray-800">Acquisition Details</h3>
-          <div className="bg-gradient-to-r from-purple-50 to-pink-50 p-4 rounded-xl border border-purple-200">
+          <div className="bg-white p-3 rounded-[6px] border border-[#e6e8ee]">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -227,7 +220,7 @@ export function TrenchDetailModalDetails({
         )}
       </div> */}
 
-      <MediaGallery images={trench.images} videos={trench.videos} title="Trench media" />
+      <MediaGallery images={media.images} videos={media.videos} title="Trench media" />
       <StoredRecord
         data={trench}
         exclude={[
@@ -249,24 +242,24 @@ export function TrenchDetailModalDetails({
       />
 
       {/* Media Section */}
-      {((trench.startPit?.images?.length > 0 || trench.startPit?.videos?.length > 0) || (trench.endPit?.images?.length > 0 || trench.endPit?.videos?.length > 0)) && (
-        <div className="space-y-6">
-          {(trench.startPit?.images?.length > 0 || trench.startPit?.videos?.length > 0) && (
+      {(startMedia.images.length > 0 || startMedia.videos.length > 0 || endMedia.images.length > 0 || endMedia.videos.length > 0) && (
+        <div className="space-y-5">
+          {(startMedia.images.length > 0 || startMedia.videos.length > 0) && (
             <div className="space-y-3">
-              <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-green-500" />
-                Start Pit Media
+              <h3 className="flex items-center gap-2 text-[13px] font-semibold text-gray-800">
+                <span className="w-1 h-4 rounded-full bg-gradient-to-b from-[#6B5FCF] to-sky-400" />
+                Start pit media
               </h3>
-              <MediaGallery compact images={trench.startPit?.images} videos={trench.startPit?.videos} title="Trench start pit media" />
+              <MediaGallery compact images={startMedia.images} videos={startMedia.videos} title="Trench start pit media" />
             </div>
           )}
-          {(trench.endPit?.images?.length > 0 || trench.endPit?.videos?.length > 0) && (
+          {(endMedia.images.length > 0 || endMedia.videos.length > 0) && (
             <div className="space-y-3">
-              <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-red-500" />
-                End Pit Media
+              <h3 className="flex items-center gap-2 text-[13px] font-semibold text-gray-800">
+                <span className="w-1 h-4 rounded-full bg-gradient-to-b from-[#6B5FCF] to-sky-400" />
+                End pit media
               </h3>
-              <MediaGallery compact images={trench.endPit?.images} videos={trench.endPit?.videos} title="Trench end pit media" />
+              <MediaGallery compact images={endMedia.images} videos={endMedia.videos} title="Trench end pit media" />
             </div>
           )}
         </div>

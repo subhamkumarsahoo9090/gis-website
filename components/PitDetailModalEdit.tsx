@@ -130,11 +130,11 @@ export function PitDetailModalEdit({
 
       <Section
         title="Location"
-        description="Exact GPS position of the pit"
+        description="GPS position of the pit"
         icon="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0zM15 11a3 3 0 11-6 0 3 3 0 016 0z"
       >
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Latitude" required>
+          <Field label="Lat" required>
             <AdornedInput
               prefix="LAT"
               type="number"
@@ -144,9 +144,9 @@ export function PitDetailModalEdit({
               placeholder="0.000000"
             />
           </Field>
-          <Field label="Longitude" required>
+          <Field label="Long" required>
             <AdornedInput
-              prefix="LNG"
+              prefix="LONG"
               type="number"
               step="0.000001"
               value={editedPit.longitude}
@@ -277,7 +277,7 @@ export function PitDetailModalEdit({
               </div>
             )}
           </div>
-        ) : codeText ? (
+        ) : blockId ? (
           <div className="flex items-start gap-2.5 p-3 rounded-[6px] border border-amber-200 bg-amber-50/60">
             <span className="shrink-0 w-7 h-7 rounded-[6px] bg-amber-100 text-amber-600 flex items-center justify-center">
               <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -287,7 +287,7 @@ export function PitDetailModalEdit({
             <div className="min-w-0">
               <p className="text-sm font-semibold text-gray-800">Block information unavailable</p>
               <p className="text-xs text-gray-600 mt-0.5">
-                Details for <span className="font-mono text-[11px] break-all">{codeText}</span> couldn't be loaded.
+                This pit is assigned to a block, but the block details couldn't be loaded.
               </p>
             </div>
           </div>

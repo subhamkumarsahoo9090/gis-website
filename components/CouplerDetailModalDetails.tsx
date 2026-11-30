@@ -2,6 +2,9 @@
 
 import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
+import { SpecCards, UploadDropzone } from "./DetailBits";
+import { collectMedia } from "@/lib/media";
+import { latText, lngText } from "@/lib/coord";
 
 interface CouplerDetailModalDetailsProps {
   coupler: any;
@@ -24,27 +27,17 @@ export function CouplerDetailModalDetails({
   handleVideoUpload,
   handleUploadMedia,
 }: CouplerDetailModalDetailsProps) {
+  const media = collectMedia(coupler);
   return (
-    <div className="space-y-6">
-      {/* Specifications Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-gradient-to-br from-amber-50 to-amber-100 p-4 rounded-xl border border-amber-200">
-          <p className="text-sm text-amber-700 font-semibold mb-1">Depth</p>
-          <p className="text-2xl font-bold text-gray-900">{coupler.depth || 0}m</p>
-        </div>
-        <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-xl border border-orange-200">
-          <p className="text-sm text-orange-700 font-semibold mb-1">Center Line Distance</p>
-          <p className="text-2xl font-bold text-gray-900">{coupler.centerLineDistance || 0}m</p>
-        </div>
-        <div className="bg-gradient-to-br from-red-50 to-red-100 p-4 rounded-xl border border-red-200">
-          <p className="text-sm text-red-700 font-semibold mb-1">Make & Size</p>
-          <p className="text-2xl font-bold text-gray-900">{coupler.makeAndSize || 'N/A'}</p>
-        </div>
-        <div className="bg-gradient-to-br from-yellow-50 to-yellow-100 p-4 rounded-xl border border-yellow-200">
-          <p className="text-sm text-yellow-700 font-semibold mb-1">Roadside</p>
-          <p className="text-2xl font-bold text-gray-900">{coupler.roadside || 'N/A'}</p>
-        </div>
-      </div>
+    <div className="space-y-5">
+      <SpecCards
+        items={[
+          { label: "Depth", value: `${coupler.depth || 0}m` },
+          { label: "Center line", value: `${coupler.centerLineDistance || 0}m` },
+          { label: "Make & size", value: coupler.makeAndSize || "N/A" },
+          { label: "Roadside", value: coupler.roadside || "N/A" },
+        ]}
+      />
 
       {/* Detailed Info */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -54,18 +47,10 @@ export function CouplerDetailModalDetails({
             <div>
               <label className="block text-sm font-medium text-gray-600 mb-1">Coordinates</label>
               <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-red-500"></div>
-                  <span className="font-mono text-sm text-gray-700">
-                    Lat: {coupler.pit?.latitude?.toFixed(6) || 'N/A'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 mt-2">
-                  <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-                  <span className="font-mono text-sm text-gray-700">
-                    Lng: {coupler.pit?.longitude?.toFixed(6) || 'N/A'}
-                  </span>
-                </div>
+                <span className="font-mono text-sm text-gray-700">
+                  <span className="text-gray-500">Lat</span> {latText(coupler.pit)}
+                  <span className="text-gray-500 ml-3">Long</span> {lngText(coupler.pit)}
+                </span>
               </div>
             </div>
             
@@ -129,54 +114,15 @@ export function CouplerDetailModalDetails({
         </div>
       </div>
 
-      {/* Upload Media Section */}
-      <div className="space-y-4">
-        <h3 className="font-bold text-lg text-gray-800">Upload Media</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Upload Images
-            </label>
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              onChange={handleImageUpload}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-600 focus:border-transparent"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Upload Videos
-            </label>
-            <input
-              type="file"
-              accept="video/*"
-              multiple
-              onChange={handleVideoUpload}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-600 focus:border-transparent"
-            />
-          </div>
-        </div>
-        {(newImages.length > 0 || newVideos.length > 0) && (
-          <div className="flex gap-4">
-            <button
-              onClick={handleUploadMedia}
-              className="px-6 py-3 bg-gradient-to-r from-amber-600 to-orange-600 text-white rounded-lg font-semibold hover:from-amber-700 hover:to-orange-700 transition-all shadow-lg hover:shadow-xl"
-            >
-              Upload Media
-            </button>
-            <span className="text-sm text-gray-600 self-center">
-              {newImages.length > 0 && `${newImages.length} image(s)`}
-              {newImages.length > 0 && newVideos.length > 0 && ', '}
-              {newVideos.length > 0 && `${newVideos.length} video(s)`}
-            </span>
-          </div>
-        )}
-      </div>
+      <UploadDropzone
+        newImages={newImages}
+        newVideos={newVideos}
+        onImages={handleImageUpload}
+        onVideos={handleVideoUpload}
+        onUpload={handleUploadMedia}
+      />
 
-      {/* Media Section */}
-      <MediaGallery images={coupler.images} videos={coupler.videos} title={"Coupler media"} />
+      <MediaGallery images={media.images} videos={media.videos} title="Coupler media" />
       <StoredRecord
         data={coupler}
         exclude={["depth", "centerLineDistance", "makeAndSize", "roadside", "couplerType", "nearestLandmark", "pit"]}

@@ -3,6 +3,7 @@
 import { ReactNode } from "react";
 import { Marker, Polyline, Popup } from "react-leaflet";
 import L from "leaflet";
+import { markerPosition } from "@/lib/coord";
 
 function remember(kind: string, id: string) {
   return {
@@ -15,8 +16,6 @@ function remember(kind: string, id: string) {
     },
   };
 }
-
-const located = (item: any) => Number.isFinite(item?.latitude) && Number.isFinite(item?.longitude);
 
 /** One marker per record, skipping records without coordinates. */
 export function PointMarkers({
@@ -32,11 +31,15 @@ export function PointMarkers({
 }) {
   return (
     <>
-      {items.filter(located).map((item) => (
-        <Marker key={item._id} position={[item.latitude, item.longitude]} icon={icon} {...remember(kind, item._id)}>
-          <Popup maxWidth={320}>{popup(item)}</Popup>
-        </Marker>
-      ))}
+      {items.map((item) => {
+        const position = markerPosition(item);
+        if (!position) return null;
+        return (
+          <Marker key={item._id} position={position} icon={icon} {...remember(kind, item._id)}>
+            <Popup maxWidth={320}>{popup(item)}</Popup>
+          </Marker>
+        );
+      })}
     </>
   );
 }
@@ -54,13 +57,13 @@ export function SpanLines({
   return (
     <>
       {spans.map((span) => {
-        const start = span.startPole;
-        const end = span.endPole;
-        if (!located(start) || !located(end)) return null;
+        const start = markerPosition(span.startPole);
+        const end = markerPosition(span.endPole);
+        if (!start || !end) return null;
         return (
           <Polyline
             key={span._id}
-            positions={[[start.latitude, start.longitude], [end.latitude, end.longitude]]}
+            positions={[start, end]}
             pathOptions={{ color: "#5d4037", weight: 4, opacity: 0.9 }}
             {...remember(kind, span._id)}
           >

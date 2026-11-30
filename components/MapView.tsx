@@ -28,6 +28,7 @@ import { TrenchDetailModal } from "./TrenchDetailModal";
 import CouplerSummaryPopup from "./CouplerSummaryPopup";
 import { CouplerDetailModal } from "./CouplerDetailModal";
 import PitCoordinateMarker from "./markers/PitCoordinateMarker";
+import { markerPosition, withExactCoords } from "@/lib/coord";
 import { PitCoordinateSummaryPopup } from "./PitCoordinateSummaryPopup";
 import { PitCoordinateDetailModal } from "./PitCoordinateDetailModal";
 import { pitCoordinatesService } from "@/services/pitCoordinates.service";
@@ -92,23 +93,8 @@ function asList(value: unknown): any[] {
   return Array.isArray(value) ? value : [];
 }
 
-function readNum(value: any): number {
-  if (value == null || value === "") return NaN;
-  if (typeof value === "object") {
-    return value.$numberDecimal != null ? parseFloat(value.$numberDecimal) : NaN;
-  }
-  return typeof value === "number" ? value : parseFloat(value);
-}
-
-function asLatLng(value: any): [number, number] | null {
-  const lat = readNum(value?.latitude);
-  const lng = readNum(value?.longitude);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
-  return [lat, lng];
-}
-
 function samePoint(a: [number, number], b: [number, number]) {
-  return Math.abs(a[0] - b[0]) < 1e-7 && Math.abs(a[1] - b[1]) < 1e-7;
+  return a[0] === b[0] && a[1] === b[1];
 }
 
 function refId(value: any): string {
@@ -159,16 +145,16 @@ function trenchPositions(trench: any, pitCoordinates: any[], useAllPoints = fals
     if (!seen.has(item._id)) visit(item);
   });
 
-  push(asLatLng(trench?.startPit));
+  push(markerPosition(trench?.startPit));
   if (ordered.length > 0) {
-    const firstPrev = asLatLng(ordered[0].prevCoordinate);
-    const start = asLatLng(trench?.startPit);
+    const firstPrev = markerPosition(ordered[0].prevCoordinate);
+    const start = markerPosition(trench?.startPit);
     if (firstPrev && (!start || !samePoint(firstPrev, start))) push(firstPrev);
-    ordered.forEach((point) => push(asLatLng(point)));
+    ordered.forEach((point) => push(markerPosition(point)));
   } else if (Array.isArray(trench?.coordinates)) {
-    trench.coordinates.forEach((coord: any) => push(asLatLng(coord)));
+    trench.coordinates.forEach((coord: any) => push(markerPosition(coord)));
   }
-  push(asLatLng(trench?.endPit));
+  push(markerPosition(trench?.endPit));
   return positions;
 }
 
@@ -302,8 +288,9 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
   const pitGroups = useMemo(() => {
     const groups = new Map<string, any[]>();
     for (const pit of asList(pitData)) {
-      if (!Number.isFinite(pit.latitude) || !Number.isFinite(pit.longitude)) continue;
-      const key = `${pit.latitude.toFixed(6)},${pit.longitude.toFixed(6)}`;
+      const position = markerPosition(pit);
+      if (!position) continue;
+      const key = `${pit.latitudeExact ?? position[0]},${pit.longitudeExact ?? position[1]}`;
       const group = groups.get(key);
       if (group) group.push(pit);
       else groups.set(key, [pit]);
@@ -391,12 +378,10 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
               const prev = item.prevCoordinate && typeof item.prevCoordinate === "object" ? item.prevCoordinate : null;
               const next = item.nextCoordinate && typeof item.nextCoordinate === "object" ? item.nextCoordinate : null;
               return {
-                ...item,
-                latitude: readNum(item.latitude),
-                longitude: readNum(item.longitude),
-                prevCoordinate: prev ? { ...prev, latitude: readNum(prev.latitude), longitude: readNum(prev.longitude) } : null,
-                nextCoordinate: next ? { ...next, latitude: readNum(next.latitude), longitude: readNum(next.longitude) } : null,
-              }
+                ...withExactCoords(item),
+                prevCoordinate: prev ? withExactCoords(prev) : null,
+                nextCoordinate: next ? withExactCoords(next) : null,
+              };
             }));
           }
         })
@@ -629,7 +614,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         {layers.PIT && pitGroups.map((group) => (
           <Marker
             key={group[0]._id}
-            position={[group[0].latitude, group[0].longitude]}
+            position={markerPosition(group[0])!}
             icon={group.length > 1 ? stackedIcon(iconUrls.pit, group.length) : markerIcons.pit}
             {...remember("pit", group[0]._id)}
           >
@@ -643,9 +628,9 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
           </Marker>
         ))}
         {layers.Rack && asList(rackData)
-          .filter((rack) => Number.isFinite(rack.latitude) && Number.isFinite(rack.longitude))
+          .filter((rack) => markerPosition(rack))
           .map((rack) => (
-            <Marker key={rack._id} position={[rack.latitude, rack.longitude]} icon={markerIcons.rack} {...remember("rack", rack._id)}>
+            <Marker key={rack._id} position={markerPosition(rack)!} icon={markerIcons.rack} {...remember("rack", rack._id)}>
               <Popup maxWidth={320}>
                 <RackSummaryPopup rack={rack} onMoreClick={setSelectedRack} />
               </Popup>
@@ -675,13 +660,14 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         )}
         {asList(landbaseData).map((item) => {
           const layerId = landbaseLayerId(item.layerName);
-          if (!layerId || !landbaseVisible[layerId] || !Number.isFinite(item.latitude) || !Number.isFinite(item.longitude)) {
+          const position = markerPosition(item);
+          if (!layerId || !landbaseVisible[layerId] || !position) {
             return null;
           }
           return (
             <Marker
               key={item._id}
-              position={[item.latitude, item.longitude]}
+              position={position}
               icon={iconUrls[layerId] ? backendIcon(iconUrls[layerId]) : letterIcon("L", "#6B5FCF", "rgba(107, 95, 207, 0.6)")}
               {...remember("landbase", item._id)}
             >
@@ -692,9 +678,9 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
 
         {/* Manhole Markers with Summary Popups */}
         {layers.Manhole && asList(manholeData).map((manhole) => (
-          Number.isFinite(manhole?.pit?.latitude) && Number.isFinite(manhole?.pit?.longitude) && <Marker
+          markerPosition(manhole?.pit) && <Marker
             key={manhole._id}
-            position={[manhole.pit.latitude, manhole.pit.longitude]}
+            position={markerPosition(manhole.pit)!}
             icon={markerIcons.manhole}
             {...remember("manhole", manhole._id)}
           >
@@ -707,8 +693,8 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         {/* OFC Polylines and Markers */}
         {layers.OFC && asList(ofcData).map((ofc) => {
           // Only render OFC if both start and end points exist
-          const start = asLatLng(ofc.startManholePit);
-          const end = asLatLng(ofc.endManholePit);
+          const start = markerPosition(ofc.startManholePit);
+          const end = markerPosition(ofc.endManholePit);
           if (!start || !end) return null;
 
           return (
@@ -766,8 +752,8 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
           const fromSelection = selectedTrenchId === trench._id && trenchPitCoordinates.length > 0;
           const savedPoints = fromSelection ? trenchPitCoordinates : pointsForTrench(trench._id, pitCoordinate);
           const positions = trenchPositions(trench, savedPoints, true);
-          const start = asLatLng(trench.startPit);
-          const end = asLatLng(trench.endPit);
+          const start = markerPosition(trench.startPit);
+          const end = markerPosition(trench.endPit);
           if (positions.length < 2 && !start && !end) return null;
           return (
             <div key={trench._id}>
@@ -829,7 +815,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                 </Marker>
               )}
 
-              {savedPoints.filter((pitCoord) => asLatLng(pitCoord)).map((pitCoord) => (
+              {savedPoints.filter((pitCoord) => markerPosition(pitCoord)).map((pitCoord) => (
                 <PitCoordinateMarker key={pitCoord._id} pitCoordinate={pitCoord}>
                   <PitCoordinateSummaryPopup pitCoordinate={pitCoord} onMoreClick={handlePitCoordinateMoreClick} />
                 </PitCoordinateMarker>
@@ -842,9 +828,9 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
 
         {/* Coupler Markers with Summary Popups */}
         {layers.Coupler && asList(couplerData).map((coupler) => (
-          Number.isFinite(coupler?.pit?.latitude) && Number.isFinite(coupler?.pit?.longitude) && <Marker
+          markerPosition(coupler?.pit) && <Marker
             key={coupler._id}
-            position={[coupler.pit.latitude, coupler.pit.longitude]}
+            position={markerPosition(coupler.pit)!}
             icon={markerIcons.coupler}
             {...remember("coupler", coupler._id)}
           >
@@ -856,10 +842,10 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
 
         {/* Blowing Manhole Markers with Summary Popups */}
         {layers.blowingManholes && asList(blowingManholes).map((blowingManhole) => (
-          Number.isFinite(blowingManhole?.latitude) && Number.isFinite(blowingManhole?.longitude) && (
+          markerPosition(blowingManhole) && (
           <Marker
             key={blowingManhole._id}
-            position={[blowingManhole.latitude, blowingManhole.longitude]}
+            position={markerPosition(blowingManhole)!}
             icon={markerIcons.blowingManhole}
             {...remember("blowing", blowingManhole._id)}
           >

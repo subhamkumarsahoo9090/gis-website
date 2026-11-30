@@ -1,6 +1,8 @@
+import { MapPopupCard } from "./MapPopupCard";
 import { useState } from 'react';
 import { downloadData as downloadUtil } from '@/utils/downloadUtils';
 import { formatWhen } from '@/utils/formatDate';
+import { coordPair } from '@/lib/coord';
 
 interface PitSummaryPopupProps {
   pit: any;
@@ -166,18 +168,8 @@ export function PitSummaryPopup({ pit, onMoreClick, caption }: PitSummaryPopupPr
     }
   };
 
-  // Format options
-  const formatOptions: Array<{ format: DownloadFormat; label: string; icon: string }> = [
-    { format: 'json', label: 'JSON', icon: '{ }' },
-    { format: 'csv', label: 'CSV', icon: '📊' },
-    { format: 'excel', label: 'Excel', icon: '📈' },
-    { format: 'pdf', label: 'PDF', icon: '📄' },
-    { format: 'shp', label: 'SHP', icon: '🗺️' },
-  ];
-
-  const captionClass = caption === "Trench End" ? "text-red-600" : "text-emerald-600";
   const rows: Array<[string, string]> = [
-    ["Coordinates", `${pit.latitude?.toFixed(6) ?? ""}, ${pit.longitude?.toFixed(6) ?? ""}`],
+    ["Coordinates", coordPair(pit)],
     ["Depth", `${pit.depth || 0}m`],
     ["Offset", `${pit.roadoffset || 0}m`],
     ["Chainage", String(pit.chainageNumber || "N/A")],
@@ -189,67 +181,21 @@ export function PitSummaryPopup({ pit, onMoreClick, caption }: PitSummaryPopupPr
   rows.push(["Updated", formatWhen(pit.updatedAt || Date.now())]);
 
   return (
-    <div className="w-[250px] bg-white text-left [&_p]:m-0">
-      <div className="mb-2 rounded-[6px] border border-[#e6e8ee] overflow-hidden">
-        <div className="px-2.5 py-2 bg-[#f4f2fc] flex items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="text-sm font-semibold text-gray-900 truncate leading-tight">{pit.name}</div>
-            {caption && (
-              <div className={`text-[11px] font-semibold leading-tight mt-0.5 ${captionClass}`}>{caption}</div>
-            )}
-          </div>
-          <span className="shrink-0 text-[11px] font-semibold text-white bg-[#6B5FCF] px-2 py-0.5 rounded-[6px]">
-            PIT
-          </span>
-        </div>
-      </div>
-
-      <div className="border border-[#e6e8ee] rounded-[6px] overflow-hidden">
-        {rows.map(([label, value]) => (
-          <div key={label} className="flex items-center justify-between gap-3 px-2.5 py-1.5 border-b border-[#eef0f3] last:border-0">
-            <span className="text-[11px] text-gray-500 shrink-0">{label}</span>
-            <span className="text-xs font-medium text-gray-900 text-right truncate">{value}</span>
-          </div>
-        ))}
-      </div>
-
-      <div className="flex gap-2 pt-2">
-        <div className="relative flex-1">
-          <button
-            type="button"
-            onClick={() => setShowDownloadMenu((open) => !open)}
-            disabled={isDownloading}
-            className="w-full h-8 px-2 text-sm font-medium text-gray-700 border border-[#e6e8ee] rounded-[6px] hover:bg-[#f6f7f9] disabled:opacity-60"
-          >
-            {isDownloading ? "Saving..." : "Download"}
-          </button>
-          {showDownloadMenu && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setShowDownloadMenu(false)} />
-              <div className="absolute left-0 bottom-9 z-20 w-36 bg-white border border-[#e6e8ee] rounded-[6px] py-1 shadow-sm">
-                <p className="px-2.5 py-1 text-[11px] font-medium text-gray-500">Download as</p>
-                {formatOptions.map((option) => (
-                  <button
-                    key={option.format}
-                    type="button"
-                    onClick={() => downloadData(option.format)}
-                    className="w-full text-left px-2.5 py-1.5 text-sm text-gray-700 hover:bg-[#f6f7f9]"
-                  >
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={() => onMoreClick(pit)}
-          className="flex-1 h-8 px-2 text-sm font-semibold text-white bg-[#6B5FCF] rounded-[6px] hover:bg-[#5D4FBF]"
-        >
-          View Detail
-        </button>
-      </div>
-    </div>
+    <MapPopupCard
+      title={pit.name}
+      tag="PIT"
+      caption={caption}
+      captionTone={caption === "Trench End" ? "alert" : caption ? "ok" : undefined}
+      rows={rows}
+      onView={() => onMoreClick(pit)}
+      download={{
+        busy: isDownloading,
+        open: showDownloadMenu,
+        onToggle: () => setShowDownloadMenu((open) => !open),
+        onClose: () => setShowDownloadMenu(false),
+        onPick: (format) => downloadData(format as DownloadFormat),
+      }}
+    />
   );
 }
+

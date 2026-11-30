@@ -1,6 +1,7 @@
 import React from 'react'
 import { Marker, Popup } from 'react-leaflet'
 import L from "leaflet";
+import { markerPosition } from "@/lib/coord";
 
 interface PitCoordinateProps {
   children: React.ReactNode;
@@ -12,9 +13,11 @@ interface PitCoordinateProps {
 }
 
 const PitCoordinateMarker: React.FC<PitCoordinateProps> = ({children, pitCoordinate}) => {
+  const position = markerPosition(pitCoordinate);
+  if (!position) return null;
   return (
     <Marker 
-  position={[pitCoordinate.latitude, pitCoordinate.longitude]}
+  position={position}
   icon={L.divIcon({
     html: `
       <div class="marker-wrapper" style="position: relative; display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; cursor: pointer;">

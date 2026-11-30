@@ -1,13 +1,8 @@
 import api from "@/lib/axios";
 import { API_ROUTES } from "@/lib/apiRoutes";
+import { withExactCoords } from "@/lib/coord";
 
-type Decimal = { $numberDecimal: string } | number | string | null | undefined;
-
-const num = (value: Decimal): number =>
-  value && typeof value === "object" ? parseFloat(value.$numberDecimal) : Number(value);
-
-const withCoords = (row: any) =>
-  row ? { ...row, latitude: num(row.latitude), longitude: num(row.longitude) } : null;
+const withCoords = (row: any) => (row ? withExactCoords(row) : null);
 
 const load = async (url: string) => {
   const res = await api.get<{ success: boolean; data: any[] }>(url);
@@ -30,8 +25,7 @@ class GeoLayerService {
   async getFdpa() {
     return (await load(API_ROUTES.FDP)).map((fdpa) => ({
       ...fdpa,
-      latitude: num(fdpa.pole?.latitude),
-      longitude: num(fdpa.pole?.longitude),
+      ...withExactCoords({ latitude: fdpa.pole?.latitude, longitude: fdpa.pole?.longitude }),
     }));
   }
 

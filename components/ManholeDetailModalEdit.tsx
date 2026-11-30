@@ -154,7 +154,7 @@ export function ManholeDetailModalEdit({
         </button>
         <button
           onClick={handleSave}
-          className="flex-1 px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-indigo-700 transition-all shadow-lg hover:shadow-xl"
+          className="flex-1 h-9 px-4 text-sm font-semibold rounded-[6px] text-white bg-gradient-to-r from-[#6B5FCF] to-indigo-500 hover:from-[#5a4fbf] hover:to-indigo-600"
         >
           Save Changes
         </button>

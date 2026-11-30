@@ -40,7 +40,7 @@ export function PitCoordinateDetailModalEdit({
               type="text"
               value={editedPitCoordinate.name}
               onChange={(e) => setEditedPitCoordinate({...editedPitCoordinate, name: e.target.value})}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:border-transparent"
+              className="w-full h-10 px-3 text-sm text-gray-900 bg-white border border-[#e6e8ee] rounded-[6px] focus:outline-none focus:border-[#6B5FCF] focus:ring-4 focus:ring-[#6B5FCF]/10"
               placeholder="Enter coordinate name"
             />
           </div>
@@ -56,8 +56,8 @@ export function PitCoordinateDetailModalEdit({
                   step="0.000001"
                   value={editedPitCoordinate.latitude}
                   onChange={(e) => setEditedPitCoordinate({...editedPitCoordinate, latitude: parseFloat(e.target.value)})}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:border-transparent"
-                  placeholder="Latitude"
+                  className="w-full h-10 px-3 text-sm text-gray-900 bg-white border border-[#e6e8ee] rounded-[6px] focus:outline-none focus:border-[#6B5FCF] focus:ring-4 focus:ring-[#6B5FCF]/10"
+                  placeholder="Lat"
                 />
               </div>
               <div>
@@ -66,8 +66,8 @@ export function PitCoordinateDetailModalEdit({
                   step="0.000001"
                   value={editedPitCoordinate.longitude}
                   onChange={(e) => setEditedPitCoordinate({...editedPitCoordinate, longitude: parseFloat(e.target.value)})}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:border-transparent"
-                  placeholder="Longitude"
+                  className="w-full h-10 px-3 text-sm text-gray-900 bg-white border border-[#e6e8ee] rounded-[6px] focus:outline-none focus:border-[#6B5FCF] focus:ring-4 focus:ring-[#6B5FCF]/10"
+                  placeholder="Long"
                 />
               </div>
             </div>
@@ -104,7 +104,7 @@ export function PitCoordinateDetailModalEdit({
                 step="0.1"
                 value={editedPitCoordinate.depth}
                 onChange={(e) => setEditedPitCoordinate({...editedPitCoordinate, depth: parseFloat(e.target.value)})}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:border-transparent"
+                className="w-full h-10 px-3 text-sm text-gray-900 bg-white border border-[#e6e8ee] rounded-[6px] focus:outline-none focus:border-[#6B5FCF] focus:ring-4 focus:ring-[#6B5FCF]/10"
               />
             </div>
             <div>
@@ -116,7 +116,7 @@ export function PitCoordinateDetailModalEdit({
                 step="0.1"
                 value={editedPitCoordinate.roadoffset}
                 onChange={(e) => setEditedPitCoordinate({...editedPitCoordinate, roadoffset: parseFloat(e.target.value)})}
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:border-transparent"
+                className="w-full h-10 px-3 text-sm text-gray-900 bg-white border border-[#e6e8ee] rounded-[6px] focus:outline-none focus:border-[#6B5FCF] focus:ring-4 focus:ring-[#6B5FCF]/10"
               />
             </div>
           </div>
@@ -150,7 +150,7 @@ export function PitCoordinateDetailModalEdit({
                     ...editedPitCoordinate,
                     prevCoordinate: { name: e.target.value }
                   })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:border-transparent"
+                  className="w-full h-10 px-3 text-sm text-gray-900 bg-white border border-[#e6e8ee] rounded-[6px] focus:outline-none focus:border-[#6B5FCF] focus:ring-4 focus:ring-[#6B5FCF]/10"
                   placeholder="Previous coordinate name"
                 />
               </div>
@@ -165,7 +165,7 @@ export function PitCoordinateDetailModalEdit({
                     ...editedPitCoordinate,
                     nextCoordinate: { name: e.target.value }
                   })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:border-transparent"
+                  className="w-full h-10 px-3 text-sm text-gray-900 bg-white border border-[#e6e8ee] rounded-[6px] focus:outline-none focus:border-[#6B5FCF] focus:ring-4 focus:ring-[#6B5FCF]/10"
                   placeholder="Next coordinate name"
                 />
               </div>
@@ -186,7 +186,7 @@ export function PitCoordinateDetailModalEdit({
                     isOFC: e.target.checked
                   }
                 })}
-                className="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500"
+                className="w-4 h-4 text-[#6B5FCF] rounded focus:ring-[#6B5FCF]"
               />
               <label htmlFor="isOFC" className="text-sm font-medium text-gray-700">
                 This is an OFC (Optical Fiber Cable) trench
@@ -207,7 +207,7 @@ export function PitCoordinateDetailModalEdit({
                       ofcId: e.target.value
                     }
                   })}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:border-transparent"
+                  className="w-full h-10 px-3 text-sm text-gray-900 bg-white border border-[#e6e8ee] rounded-[6px] focus:outline-none focus:border-[#6B5FCF] focus:ring-4 focus:ring-[#6B5FCF]/10"
                   placeholder="Enter OFC ID"
                 />
               </div>
@@ -217,16 +217,18 @@ export function PitCoordinateDetailModalEdit({
       </div>
 
       {/* Action Buttons */}
-      <div className="flex gap-4 pt-6 border-t border-gray-200">
+      <div className="flex gap-2 pt-4 border-t border-[#eef0f3]">
         <button
+          type="button"
           onClick={handleCancel}
-          className="flex-1 px-6 py-3 border-2 border-gray-300 text-gray-700 rounded-lg font-semibold hover:bg-gray-50 transition-all hover:border-gray-400"
+          className="flex-1 h-9 px-4 text-sm font-semibold rounded-[6px] border border-[#e6e8ee] text-gray-700 hover:bg-[#f6f7f9]"
         >
           Cancel
         </button>
         <button
+          type="button"
           onClick={handleSave}
-          className="flex-1 px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-lg font-semibold hover:from-emerald-700 hover:to-teal-700 transition-all shadow-lg hover:shadow-xl"
+          className="flex-1 h-9 px-4 text-sm font-semibold rounded-[6px] text-white bg-gradient-to-r from-[#6B5FCF] to-indigo-500 hover:from-[#5a4fbf] hover:to-indigo-600"
         >
           Save Changes
         </button>

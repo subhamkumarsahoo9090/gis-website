@@ -1,7 +1,10 @@
 import { useState, useEffect } from "react";
 import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
-import { blockCodeText } from "@/lib/refId";
+import { SpecCards, UploadDropzone } from "./DetailBits";
+import { collectMedia } from "@/lib/media";
+import { blockCodeText, refId } from "@/lib/refId";
+import { latText, lngText } from "@/lib/coord";
 
 interface Landmark {
   name?: string;
@@ -84,39 +87,23 @@ export function BlowingDetailModalDetails({
     handleCancelEdit();
   };
 
+  const media = collectMedia(blowingManhole);
   return (
-    <div className="space-y-6">
-      {/* Specifications Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-xl border border-orange-200">
-          <p className="text-sm text-orange-700 font-semibold mb-1">Depth</p>
-          <p className="text-2xl font-bold text-gray-900">{blowingManhole.depth || 0}m</p>
-        </div>
-        <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-xl border border-blue-200">
-          <p className="text-sm text-blue-700 font-semibold mb-1">Road Offset</p>
-          <p className="text-2xl font-bold text-gray-900">{blowingManhole.roadoffset || 0}m</p>
-        </div>
-        <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-xl border border-green-200">
-          <p className="text-sm text-green-700 font-semibold mb-1">Chainage</p>
-          <p className="text-2xl font-bold text-gray-900">{blowingManhole.chainageNumber || 'N/A'}</p>
-        </div>
-        <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-xl border border-purple-200">
-          <p className="text-sm text-purple-700 font-semibold mb-1">Centre Line</p>
-          <p className="text-2xl font-bold text-gray-900">{blowingManhole.centreLineDistance || 0}m</p>
-        </div>
-      </div>
-
-      {/* Blowing Manhole Specific Details */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        <div className="bg-gradient-to-br from-red-50 to-pink-50 p-4 rounded-xl border border-red-200">
-          <p className="text-sm text-red-700 font-semibold mb-1">Manhole Size</p>
-          <p className="text-xl font-bold text-gray-900">{blowingManhole.sizeOfManhole || 'N/A'}</p>
-        </div>
-        <div className="bg-gradient-to-br from-indigo-50 to-purple-50 p-4 rounded-xl border border-indigo-200">
-          <p className="text-sm text-indigo-700 font-semibold mb-1">Manhole Type</p>
-          <p className="text-xl font-bold text-gray-900">{blowingManhole.typeOfManhole || 'N/A'}</p>
-        </div>
-      </div>
+    <div className="space-y-5">
+      <SpecCards
+        items={[
+          { label: "Depth", value: `${blowingManhole.depth || 0}m` },
+          { label: "Road offset", value: `${blowingManhole.roadoffset || 0}m` },
+          { label: "Chainage", value: String(blowingManhole.chainageNumber || "N/A") },
+          { label: "Centre line", value: `${blowingManhole.centreLineDistance || 0}m` },
+        ]}
+      />
+      <SpecCards
+        items={[
+          { label: "Manhole size", value: blowingManhole.sizeOfManhole || "N/A" },
+          { label: "Manhole type", value: blowingManhole.typeOfManhole || "N/A" },
+        ]}
+      />
 
       {/* Detailed Info */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -126,18 +113,10 @@ export function BlowingDetailModalDetails({
             <div>
               <label className="block text-sm font-medium text-gray-600 mb-1">Coordinates</label>
               <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-red-500"></div>
-                  <span className="font-mono text-sm text-gray-700">
-                    Lat: {blowingManhole.latitude?.toFixed(6) || 'N/A'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 mt-2">
-                  <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-                  <span className="font-mono text-sm text-gray-700">
-                    Lng: {blowingManhole.longitude?.toFixed(6) || 'N/A'}
-                  </span>
-                </div>
+                <span className="font-mono text-sm text-gray-700">
+                  <span className="text-gray-500">Lat</span> {latText(blowingManhole)}
+                  <span className="text-gray-500 ml-3">Long</span> {lngText(blowingManhole)}
+                </span>
               </div>
             </div>
 
@@ -168,7 +147,7 @@ export function BlowingDetailModalDetails({
                       <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
-                      Block Code: {blockCodeText(blowingManhole.blockcode) || "N/A"}
+                      {blockCodeText(blowingManhole.blockcode) || blockInfo.block?.name || "Assigned block"}
                     </div>
                   </div>
 
@@ -228,7 +207,7 @@ export function BlowingDetailModalDetails({
                     </div>
                   )}
                 </div>
-              ) : blockCodeText(blowingManhole.blockcode) ? (
+              ) : refId(blowingManhole.blockcode) ? (
                 <div className="bg-gradient-to-r from-yellow-50 to-orange-50 p-4 rounded-lg border border-yellow-200">
                   <div className="flex items-center gap-3">
                     <div className="flex-shrink-0">
@@ -239,7 +218,7 @@ export function BlowingDetailModalDetails({
                     <div>
                       <div className="font-semibold text-gray-800">Block Information Unavailable</div>
                       <div className="text-sm text-gray-600 mt-1">
-                        Block code <span className="font-mono font-semibold">{blockCodeText(blowingManhole.blockcode)}</span> found but details couldn't be loaded
+                        This manhole is assigned to a block, but the block details couldn't be loaded
                       </div>
                     </div>
                   </div>
@@ -358,25 +337,25 @@ export function BlowingDetailModalDetails({
                             </div>
                             <div className="flex-1 space-y-3 min-w-0">
                               <div>
-                                <label className="block text-xs font-medium text-gray-600 mb-1">Latitude</label>
+                                <label className="block text-xs font-medium text-gray-600 mb-1">Lat</label>
                                 <input
                                   type="number"
                                   step="0.000001"
                                   value={editedLandmark.latitude ?? landmark.latitude ?? ''}
                                   onChange={(e) => setEditedLandmark((prev) => ({ ...prev, latitude: parseFloat(e.target.value) || undefined }))}
                                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-                                  placeholder="Latitude"
+                                  placeholder="Lat"
                                 />
                               </div>
                               <div>
-                                <label className="block text-xs font-medium text-gray-600 mb-1">Longitude</label>
+                                <label className="block text-xs font-medium text-gray-600 mb-1">Long</label>
                                 <input
                                   type="number"
                                   step="0.000001"
                                   value={editedLandmark.longitude ?? landmark.longitude ?? ''}
                                   onChange={(e) => setEditedLandmark((prev) => ({ ...prev, longitude: parseFloat(e.target.value) || undefined }))}
                                   className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-                                  placeholder="Longitude"
+                                  placeholder="Long"
                                 />
                               </div>
                             </div>
@@ -403,18 +382,10 @@ export function BlowingDetailModalDetails({
                                   <p className="font-semibold text-gray-800 mb-2">{displayLandmark.name}</p>
                                 )}
                                 <div className="space-y-1">
-                                  <div className="flex items-center gap-2">
-                                    <span className="w-2 h-2 rounded-full bg-red-500 flex-shrink-0"></span>
-                                    <span className="font-mono text-sm text-gray-700">
-                                      Lat: {displayLandmark.latitude?.toFixed(6) ?? 'N/A'}
-                                    </span>
-                                  </div>
-                                  <div className="flex items-center gap-2">
-                                    <span className="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0"></span>
-                                    <span className="font-mono text-sm text-gray-700">
-                                      Lng: {displayLandmark.longitude?.toFixed(6) ?? 'N/A'}
-                                    </span>
-                                  </div>
+                                    <p className="font-mono text-sm text-gray-700">
+                                      <span className="text-gray-500">Lat</span> {latText(displayLandmark)}
+                                      <span className="text-gray-500 ml-3">Long</span> {lngText(displayLandmark)}
+                                    </p>
                                 </div>
                               </div>
                               {onLandmarkUpdate && (
@@ -441,54 +412,15 @@ export function BlowingDetailModalDetails({
         </div>
       </div>
 
-      {/* Upload Media Section */}
-      <div className="space-y-4">
-        <h3 className="font-bold text-lg text-gray-800">Upload Media</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Upload Images
-            </label>
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              onChange={handleImageUpload}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-600 focus:border-transparent"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Upload Videos
-            </label>
-            <input
-              type="file"
-              accept="video/*"
-              multiple
-              onChange={handleVideoUpload}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-600 focus:border-transparent"
-            />
-          </div>
-        </div>
-        {(newImages.length > 0 || newVideos.length > 0) && (
-          <div className="flex gap-4">
-            <button
-              onClick={handleUploadMedia}
-              className="px-6 py-3 bg-gradient-to-r from-orange-600 to-red-600 text-white rounded-lg font-semibold hover:from-orange-700 hover:to-red-700 transition-all shadow-lg hover:shadow-xl"
-            >
-              Upload Media
-            </button>
-            <span className="text-sm text-gray-600 self-center">
-              {newImages.length > 0 && `${newImages.length} image(s)`}
-              {newImages.length > 0 && newVideos.length > 0 && ', '}
-              {newVideos.length > 0 && `${newVideos.length} video(s)`}
-            </span>
-          </div>
-        )}
-      </div>
+      <UploadDropzone
+        newImages={newImages}
+        newVideos={newVideos}
+        onImages={handleImageUpload}
+        onVideos={handleVideoUpload}
+        onUpload={handleUploadMedia}
+      />
 
-      {/* Media Section */}
-      <MediaGallery images={blowingManhole.images} videos={blowingManhole.videos} title={"Blowing manhole media"} />
+      <MediaGallery images={media.images} videos={media.videos} title="Blowing manhole media" />
       <StoredRecord
         data={blowingManhole}
         exclude={["depth", "roadoffset", "chainageNumber", "centreLineDistance", "sizeOfManhole", "typeOfManhole", "latitude", "longitude", "blockcode", "roadside", "landmarks"]}

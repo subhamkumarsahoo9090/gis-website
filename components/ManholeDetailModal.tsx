@@ -6,6 +6,7 @@ import { pitService } from "@/services/pit.service";
 import { manholeService } from "@/services/manhole.service";
 import { ManholeDetailModalEdit } from "./ManholeDetailModalEdit";
 import { ManholeDetailModalDetails } from "./ManholeDetailModalDetails";
+import { DetailDrawer } from "./DetailDrawer";
 import { useAuth } from "@/context/contextProvider";
 
 interface ManholeDetailModalProps {
@@ -136,79 +137,32 @@ setManholeUpdateFlag(!manholeUpdateFlag);
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-[2000] flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-hidden flex flex-col">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-purple-600 to-indigo-600 p-6">
-          <div className="flex justify-between items-center">
-            <div>
-              <h2 className="text-2xl font-bold text-white">
-                {isEditing ? `Edit: ${manhole.pit.name}` : manhole.pit.name}
-              </h2>
-              <p className="text-purple-100 opacity-90">
-                Manhole Id: {manhole._id || 'N/A'}
-              </p>
-            </div>
-            <button
-              onClick={onClose}
-              className="text-white/80 hover:text-white p-2 rounded-full hover:bg-white/10 transition-colors"
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
-
-          {/* Tabs */}
-          <div className="flex mt-4">
-            <button
-              onClick={() => { setActiveTab('details'); setIsEditing(false); }}
-              className={`px-4 py-2 font-semibold rounded-t-lg transition-colors ${activeTab === 'details' ? 'bg-white text-purple-600' : 'text-white/80 hover:text-white'}`}
-            >
-              <div className="flex items-center gap-2">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                Details
-              </div>
-            </button>
-            <button
-              onClick={() => { setActiveTab('edit'); setIsEditing(true); }}
-              className={`px-4 py-2 font-semibold rounded-t-lg transition-colors ${activeTab === 'edit' ? 'bg-white text-purple-600' : 'text-white/80 hover:text-white'}`}
-            >
-              <div className="flex items-center gap-2">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                </svg>
-                Edit
-              </div>
-            </button>
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6">
-          {activeTab === 'details' ? (
-            <ManholeDetailModalDetails
-              manhole={manhole}
-              activeImageIndex={activeImageIndex}
-              setActiveImageIndex={setActiveImageIndex}
-              newImages={newImages}
-              newVideos={newVideos}
-              handleImageUpload={handleImageUpload}
-              handleVideoUpload={handleVideoUpload}
-              handleUploadMedia={handleUploadMedia}
-            />
-          ) : (
-            <ManholeDetailModalEdit
-             editedManhole={editedManhole}
-             setEditedManhole={setEditedManhole}
-              handleSave={handleSave}
-              handleCancel={handleCancel}
-            />
-          )}
-        </div>
-      </div>
-    </div>
+    <DetailDrawer
+      title={isEditing ? `Edit: ${manhole.pit?.name || "Manhole"}` : manhole.pit?.name || "Manhole"}
+      tag="Manhole"
+      subtitle={isEditing ? "Update manhole specifications" : "View manhole specifications, location and media"}
+      onClose={onClose}
+      onModify={activeTab === "details" ? () => { setActiveTab("edit"); setIsEditing(true); } : undefined}
+    >
+      {activeTab === "details" ? (
+        <ManholeDetailModalDetails
+          manhole={manhole}
+          activeImageIndex={activeImageIndex}
+          setActiveImageIndex={setActiveImageIndex}
+          newImages={newImages}
+          newVideos={newVideos}
+          handleImageUpload={handleImageUpload}
+          handleVideoUpload={handleVideoUpload}
+          handleUploadMedia={handleUploadMedia}
+        />
+      ) : (
+        <ManholeDetailModalEdit
+          editedManhole={editedManhole}
+          setEditedManhole={setEditedManhole}
+          handleSave={handleSave}
+          handleCancel={handleCancel}
+        />
+      )}
+    </DetailDrawer>
   );
 }

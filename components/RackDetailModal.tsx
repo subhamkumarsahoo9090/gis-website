@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, Copy, ExternalLink } from "lucide-react";
 import type { Rack } from "@/services/rack.service";
 import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
+import { SpecCards } from "./DetailBits";
+import { collectMedia } from "@/lib/media";
+import { coordPair, latText, lngText } from "@/lib/coord";
 
 interface RackDetailModalProps {
   rack: Rack;
@@ -22,7 +25,11 @@ function SectionTitle({ title }: { title: string }) {
 
 export function RackDetailModal({ rack, onClose }: RackDetailModalProps) {
   const [copied, setCopied] = useState(false);
-  const coords = `${rack.latitude.toFixed(6)}, ${rack.longitude.toFixed(6)}`;
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    panelRef.current?.focus({ preventScroll: true });
+  }, []);
+  const coords = coordPair(rack);
 
   const copyCoords = async () => {
     try {
@@ -39,24 +46,25 @@ export function RackDetailModal({ rack, onClose }: RackDetailModalProps) {
       ? [rack.createdBy.name, rack.createdBy.role].filter(Boolean).join(" · ")
       : "";
 
-  const cards: Array<[string, string]> = [
-    ["Rack Type", rack.rackType],
-    ["Accuracy", rack.accuracy != null ? `${rack.accuracy} m` : "—"],
-    ["Created By", createdBy || "—"],
+  const cards = [
+    { label: "Rack Type", value: rack.rackType },
+    { label: "Created By", value: createdBy || "—" },
+    { label: "Accuracy", value: rack.accuracy != null ? `${rack.accuracy} m` : "—" },
   ];
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[2000]" style={{ top: 88 }}>
+    <div className="fixed inset-0 z-[2000]">
       <button
         type="button"
         aria-label="Close details"
-        className="absolute top-0 bottom-0 right-0 bg-slate-900/40 rack-backdrop"
-        style={{ left: "var(--sidebar-w, 0px)" }}
+        className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm rack-backdrop"
         onClick={onClose}
       />
       <div
-        className="absolute top-0 right-0 h-full bg-white border-l border-[#e6e8ee] shadow-xl flex flex-col rack-drawer"
-        style={{ width: "40vw" }}
+        className="absolute right-0 bottom-0 z-10 bg-white border-l border-[#e6e8ee] shadow-2xl flex flex-col rack-drawer outline-none"
+        style={{ top: 0, width: "40vw" }}
+        tabIndex={-1}
+        ref={panelRef}
       >
         <style>{`
           @keyframes rack-drawer-in { from { transform: translateX(100%); } to { transform: translateX(0); } }
@@ -90,21 +98,14 @@ export function RackDetailModal({ rack, onClose }: RackDetailModalProps) {
         </div>
 
         <div className="flex-1 overflow-y-auto p-4 space-y-6">
-          <div className="grid grid-cols-3 gap-2">
-            {cards.map(([label, value]) => (
-              <div key={label} className="rounded-[6px] border border-[#e6e8ee] bg-white px-3 py-2.5">
-                <p className="text-[11px] text-gray-500">{label}</p>
-                <p className="text-sm font-semibold text-gray-900 truncate" title={value}>{value}</p>
-              </div>
-            ))}
-          </div>
+          <SpecCards items={cards} />
 
           <div className="space-y-3">
             <SectionTitle title="Location Details" />
             <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-[6px] border border-[#e6e8ee] bg-[#f7f6fe]">
-              <span className="text-sm font-mono text-gray-800">
-                <span className="text-gray-400">Lat</span> {rack.latitude.toFixed(6)}{" "}
-                <span className="text-gray-400 ml-2">Lng</span> {rack.longitude.toFixed(6)}
+              <span className="text-sm font-mono text-gray-800 break-all">
+                <span className="text-gray-400">Lat</span> {latText(rack)}{" "}
+                <span className="text-gray-400 ml-2">Long</span> {lngText(rack)}
               </span>
               <div className="flex items-center gap-1.5">
                 <button
@@ -116,7 +117,7 @@ export function RackDetailModal({ rack, onClose }: RackDetailModalProps) {
                   {copied ? "Copied" : "Copy"}
                 </button>
                 <a
-                  href={`https://www.google.com/maps?q=${rack.latitude},${rack.longitude}`}
+                  href={`https://www.google.com/maps?q=${latText(rack, "")},${lngText(rack, "")}`}
                   target="_blank"
                   rel="noreferrer"
                   className="h-7 px-2 inline-flex items-center gap-1 text-xs font-semibold text-white bg-[#6B5FCF] rounded-[6px] hover:bg-[#5D4FBF]"
@@ -133,7 +134,7 @@ export function RackDetailModal({ rack, onClose }: RackDetailModalProps) {
             exclude={["rackType", "accuracy", "createdBy", "latitude", "longitude"]}
           />
 
-          <MediaGallery images={rack.images} videos={rack.videos} title={`${rack.rackType} rack media`} />
+          <MediaGallery images={collectMedia(rack).images} videos={collectMedia(rack).videos} title={`${rack.rackType} rack media`} />
         </div>
       </div>
     </div>

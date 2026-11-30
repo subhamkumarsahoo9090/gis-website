@@ -1063,7 +1063,7 @@ const AddRegionPopup = () => {
                 />
               </label>
               <label className="block">
-                <span className="block text-xs font-medium text-gray-600 mb-1">Latitude</span>
+                <span className="block text-xs font-medium text-gray-600 mb-1">Lat</span>
                 <input
                   type="number"
                   step="any"
@@ -1074,7 +1074,7 @@ const AddRegionPopup = () => {
                 />
               </label>
               <label className="block">
-                <span className="block text-xs font-medium text-gray-600 mb-1">Longitude</span>
+                <span className="block text-xs font-medium text-gray-600 mb-1">Long</span>
                 <input
                   type="number"
                   step="any"

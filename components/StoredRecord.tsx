@@ -1,6 +1,8 @@
 import { formatWhen } from "@/utils/formatDate";
+import { collectMedia } from "@/lib/media";
+import { exactDecimal } from "@/lib/coord";
 
-const HIDDEN = new Set(["_id", "id", "__v", "password", "token", "refreshToken"]);
+const HIDDEN = new Set(["_id", "id", "__v", "password", "token", "refreshToken", "latitudeExact", "longitudeExact"]);
 const isObjectId = (value: unknown) => typeof value === "string" && /^[a-f0-9]{24}$/i.test(value);
 const MEDIA_KEYS = new Set(["images", "videos", "image"]);
 
@@ -61,6 +63,8 @@ const LABELS: Record<string, string> = {
   readingUsed: "Reading used",
   lengthOfOfcUsed: "Length of OFC used",
   blockcode: "Block code",
+  latitude: "Lat",
+  longitude: "Long",
 };
 
 function pretty(key: string) {
@@ -86,7 +90,8 @@ function formatScalar(value: unknown): string {
   if (typeof value === "number") {
     return Number.isInteger(value) ? String(value) : String(Math.round(value * 1e6) / 1e6);
   }
-  if (typeof value === "string") {
+    if (typeof value === "string") {
+    if (value === "[object Object]") return "—";
     if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(value)) {
       const date = new Date(value);
       if (!Number.isNaN(date.getTime())) {
@@ -95,6 +100,7 @@ function formatScalar(value: unknown): string {
     }
     return value;
   }
+  if (typeof value === "object") return "—";
   return String(value);
 }
 
@@ -103,7 +109,7 @@ function shortRef(value: Record<string, unknown>): string | null {
   const named = typeof value.name === "string" ? value.name : "";
   const email = typeof value.email === "string" ? value.email : "";
   const role = typeof value.role === "string" ? value.role : "";
-  const code = typeof value.code === "string" ? value.code : "";
+  const code = typeof value.code === "string" && !isObjectId(value.code) ? value.code : "";
   const onlyIdentity = keys.every((key) => ["name", "email", "role", "code"].includes(key));
   if (named && (onlyIdentity || (!value.latitude && !value.depth && !value.images && keys.length <= 6))) {
     return [named, code && code !== named ? code : "", email, role].filter(Boolean).join(" · ");
@@ -116,6 +122,16 @@ function rowsFrom(record: Record<string, unknown>, prefix = ""): { label: string
   for (const [key, value] of Object.entries(record)) {
     if (HIDDEN.has(key) || isObjectId(value)) continue;
     const label = prefix ? `${prefix} · ${pretty(key)}` : pretty(key);
+
+    if (key === "latitude" || key === "longitude") {
+      const exact = exactDecimal(
+        key === "latitude"
+          ? (record.latitudeExact ?? value)
+          : (record.longitudeExact ?? value)
+      );
+      rows.push({ label, value: exact || "—" });
+      continue;
+    }
 
     if (MEDIA_KEYS.has(key)) {
       if (Array.isArray(value)) {
@@ -152,15 +168,17 @@ function rowsFrom(record: Record<string, unknown>, prefix = ""): { label: string
         rows.push({ label, value: decimal });
         continue;
       }
-      const keys = Object.keys(value).filter((item) => !HIDDEN.has(item));
-      const rich = keys.length > 5 || "latitude" in value || "depth" in value || "images" in value;
-      if (rich) {
-        rows.push(...rowsFrom(value, label));
+      const named = shortRef(value);
+      if (named) {
+        rows.push({ label, value: named });
         continue;
       }
-      const named = shortRef(value);
-      if (named) rows.push({ label, value: named });
-      else if (value.name) rows.push({ label, value: formatScalar(value.name) });
+      if (typeof value.name === "string" && value.name) {
+        rows.push({ label, value: value.name });
+        continue;
+      }
+      const note = ["reason", "message", "text", "description"].map((key) => value[key]).find((item) => typeof item === "string" && item);
+      rows.push({ label, value: typeof note === "string" ? note : "—" });
       continue;
     }
 
@@ -181,7 +199,8 @@ export function StoredRecord({
   /** Top-level fields the drawer already shows in its own sections. */
   exclude?: string[];
 }) {
-  const skip = new Set([...SHOWN_ELSEWHERE, ...exclude]);
+  const mediaKeys = collectMedia(data).keys;
+  const skip = new Set([...SHOWN_ELSEWHERE, ...exclude, ...mediaKeys]);
   const remaining = Object.fromEntries(Object.entries(data || {}).filter(([key]) => !skip.has(key)));
   const rows = rowsFrom(remaining);
   if (!rows.length) return null;
@@ -190,12 +209,15 @@ export function StoredRecord({
     <section className="space-y-2">
       <h3 className="text-sm font-semibold text-gray-800">{title || "Other details"}</h3>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-gray-200 bg-white p-3">
-        {rows.map((row) => (
-          <div key={row.label} className="min-w-0">
-            <dt className="text-[11px] text-gray-500">{row.label}</dt>
-            <dd className="text-sm font-medium text-gray-900 break-words">{row.value}</dd>
-          </div>
-        ))}
+        {rows.map((row) => {
+          const highlight = row.label === "Accuracy";
+          return (
+            <div key={row.label} className={highlight ? "min-w-0 rounded-[6px] bg-[#f5f3ff] px-2 py-1.5 -mx-1 ring-1 ring-[#6B5FCF]/30" : "min-w-0"}>
+              <dt className={highlight ? "text-[11px] font-bold uppercase tracking-wide text-[#6B5FCF]" : "text-[11px] text-gray-500"}>{row.label}</dt>
+              <dd className={highlight ? "text-base font-bold text-[#3d3480] break-words" : "text-sm font-medium text-gray-900 break-words"}>{row.value}</dd>
+            </div>
+          );
+        })}
       </dl>
     </section>
   );

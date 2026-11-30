@@ -55,7 +55,7 @@ export function BlowingDetailModalEdit({
                   value={editedBlowingManhole.latitude}
                   onChange={(e) => setEditedBlowingManhole({...editedBlowingManhole, latitude: parseFloat(e.target.value)})}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-600 focus:border-transparent"
-                  placeholder="Latitude"
+                  placeholder="Lat"
                 />
               </div>
               <div>
@@ -65,7 +65,7 @@ export function BlowingDetailModalEdit({
                   value={editedBlowingManhole.longitude}
                   onChange={(e) => setEditedBlowingManhole({...editedBlowingManhole, longitude: parseFloat(e.target.value)})}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-orange-600 focus:border-transparent"
-                  placeholder="Longitude"
+                  placeholder="Long"
                 />
               </div>
             </div>
@@ -163,7 +163,7 @@ export function BlowingDetailModalEdit({
                 </div>
               )}
             </div>
-          ) : blockCodeText(editedBlowingManhole.blockcode) ? (
+          ) : refId(editedBlowingManhole.blockcode) ? (
             <div className="bg-gradient-to-r from-yellow-50 to-orange-50 p-4 rounded-lg border border-yellow-200">
               <div className="flex items-center gap-3">
                 <div className="flex-shrink-0">
@@ -174,7 +174,7 @@ export function BlowingDetailModalEdit({
                 <div>
                   <div className="font-semibold text-gray-800">Block Information Unavailable</div>
                   <div className="text-sm text-gray-600 mt-1">
-                    Block code <span className="font-mono font-semibold">{blockCodeText(editedBlowingManhole.blockcode)}</span> found but details couldn't be loaded
+                    This manhole is assigned to a block, but the block details couldn't be loaded
                   </div>
                 </div>
               </div>
@@ -285,7 +285,7 @@ export function BlowingDetailModalEdit({
         </button>
         <button
           onClick={handleSave}
-          className="flex-1 px-6 py-3 bg-gradient-to-r from-orange-600 to-red-600 text-white rounded-lg font-semibold hover:from-orange-700 hover:to-red-700 transition-all shadow-lg hover:shadow-xl"
+          className="flex-1 h-9 px-4 text-sm font-semibold rounded-[6px] text-white bg-gradient-to-r from-[#6B5FCF] to-indigo-500 hover:from-[#5a4fbf] hover:to-indigo-600"
         >
           Save Changes
         </button>

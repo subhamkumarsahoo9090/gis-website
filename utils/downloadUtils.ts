@@ -1,6 +1,7 @@
 // utils/downloadUtils.ts
 import { jsPDF } from 'jspdf';
 import { formatWhen } from './formatDate';
+import { latText, lngText } from '@/lib/coord';
 
 export type DownloadFormat = 'json' | 'csv' | 'pdf' | 'excel' | 'shp';
 
@@ -118,8 +119,8 @@ const generateManholePdfContent = (data: any, doc: any) => {
     
     doc.setFontSize(10);
     const locationInfo = [
-      { label: 'Latitude', value: pit.latitude?.toFixed(6) || 'N/A' },
-      { label: 'Longitude', value: pit.longitude?.toFixed(6) || 'N/A' },
+      { label: 'Lat', value: latText(pit) },
+      { label: 'Long', value: lngText(pit) },
       { label: 'Chainage', value: pit.chainageNumber || 'N/A' },
       { label: 'Road Offset', value: pit.roadoffset ? `${pit.roadoffset} meters` : 'N/A' },
     ];

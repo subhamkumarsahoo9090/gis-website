@@ -1,6 +1,8 @@
-import { useState } from "react";
 import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
+import { SpecCards } from "./DetailBits";
+import { collectMedia } from "@/lib/media";
+import { latText, lngText } from "@/lib/coord";
 
 interface OfcDetailModalDetailsProps {
   ofc: any;
@@ -9,27 +11,19 @@ interface OfcDetailModalDetailsProps {
 export function OfcDetailModalDetails({
   ofc,
 }: OfcDetailModalDetailsProps) {
+  const media = collectMedia(ofc);
+  const startMedia = collectMedia(ofc.startManholePit);
+  const endMedia = collectMedia(ofc.endManholePit);
   return (
-    <div className="space-y-6">
-      {/* Specifications Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-xl border border-blue-200">
-          <p className="text-sm text-blue-700 font-semibold mb-1">Make & Size</p>
-          <p className="text-2xl font-bold text-gray-900">{ofc.makeAndSize || 'N/A'}</p>
-        </div>
-        <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-xl border border-green-200">
-          <p className="text-sm text-green-700 font-semibold mb-1">Type of OFC</p>
-          <p className="text-2xl font-bold text-gray-900">{ofc.typeOfOFC || 'N/A'}</p>
-        </div>
-        <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-xl border border-purple-200">
-          <p className="text-sm text-purple-700 font-semibold mb-1">Length Used</p>
-          <p className="text-2xl font-bold text-gray-900">{ofc.lengthOfOfcUsed || 0}m</p>
-        </div>
-        <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-xl border border-orange-200">
-          <p className="text-sm text-orange-700 font-semibold mb-1">Drum ID</p>
-          <p className="text-2xl font-bold text-gray-900">{ofc.drumId || 'N/A'}</p>
-        </div>
-      </div>
+    <div className="space-y-5">
+      <SpecCards
+        items={[
+          { label: "Make & size", value: ofc.makeAndSize || "N/A" },
+          { label: "Type of OFC", value: ofc.typeOfOFC || "N/A" },
+          { label: "Length used", value: `${ofc.lengthOfOfcUsed || 0}m` },
+          { label: "Drum ID", value: ofc.drumId || "N/A" },
+        ]}
+      />
 
       {/* Detailed Info */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -43,18 +37,10 @@ export function OfcDetailModalDetails({
             <div>
               <label className="block text-sm font-medium text-gray-600 mb-1">Coordinates</label>
               <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-red-500"></div>
-                  <span className="font-mono text-sm text-gray-700">
-                    Lat: {ofc.startManholePit?.latitude?.toFixed(6) || 'N/A'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 mt-2">
-                  <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-                  <span className="font-mono text-sm text-gray-700">
-                    Lng: {ofc.startManholePit?.longitude?.toFixed(6) || 'N/A'}
-                  </span>
-                </div>
+                <span className="font-mono text-sm text-gray-700">
+                  <span className="text-gray-500">Lat</span> {latText(ofc.startManholePit)}
+                  <span className="text-gray-500 ml-3">Long</span> {lngText(ofc.startManholePit)}
+                </span>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -80,18 +66,10 @@ export function OfcDetailModalDetails({
             <div>
               <label className="block text-sm font-medium text-gray-600 mb-1">Coordinates</label>
               <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-red-500"></div>
-                  <span className="font-mono text-sm text-gray-700">
-                    Lat: {ofc.endManholePit?.latitude?.toFixed(6) || 'N/A'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 mt-2">
-                  <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-                  <span className="font-mono text-sm text-gray-700">
-                    Lng: {ofc.endManholePit?.longitude?.toFixed(6) || 'N/A'}
-                  </span>
-                </div>
+                <span className="font-mono text-sm text-gray-700">
+                  <span className="text-gray-500">Lat</span> {latText(ofc.endManholePit)}
+                  <span className="text-gray-500 ml-3">Long</span> {lngText(ofc.endManholePit)}
+                </span>
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -108,50 +86,45 @@ export function OfcDetailModalDetails({
         </div>
       </div>
 
-      {/* OFC Readings */}
-      <div className="space-y-4">
-        <h3 className="font-bold text-lg text-gray-800">OFC Readings</h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 p-4 rounded-xl border border-indigo-200">
-            <p className="text-sm text-indigo-700 font-semibold mb-1">Start Reading</p>
-            <p className="text-2xl font-bold text-gray-900">{ofc.startReading || 0}</p>
-          </div>
-          <div className="bg-gradient-to-br from-pink-50 to-pink-100 p-4 rounded-xl border border-pink-200">
-            <p className="text-sm text-pink-700 font-semibold mb-1">End Reading</p>
-            <p className="text-2xl font-bold text-gray-900">{ofc.endReading || 0}</p>
-          </div>
-          <div className="bg-gradient-to-br from-teal-50 to-teal-100 p-4 rounded-xl border border-teal-200">
-            <p className="text-sm text-teal-700 font-semibold mb-1">Reading Used</p>
-            <p className="text-2xl font-bold text-gray-900">{ofc.readingUsed || 0}</p>
-          </div>
-        </div>
+      <div className="space-y-3">
+        <h3 className="flex items-center gap-2 text-[13px] font-semibold text-gray-800">
+          <span className="w-1 h-4 rounded-full bg-gradient-to-b from-[#6B5FCF] to-sky-400" />
+          OFC readings
+        </h3>
+        <SpecCards
+          items={[
+            { label: "Start reading", value: String(ofc.startReading || 0) },
+            { label: "End reading", value: String(ofc.endReading || 0) },
+            { label: "Reading used", value: String(ofc.readingUsed || 0) },
+          ]}
+        />
       </div>
 
-      <MediaGallery images={ofc.images} videos={ofc.videos} title="OFC media" />
+      <MediaGallery images={media.images} videos={media.videos} title="OFC media" />
       <StoredRecord
         data={ofc}
         exclude={["makeAndSize", "typeOfOFC", "lengthOfOfcUsed", "drumId", "startManholePit", "endManholePit", "startReading", "endReading", "readingUsed"]}
       />
 
       {/* Media Section */}
-      {((ofc.startManholePit?.images?.length > 0 || ofc.startManholePit?.videos?.length > 0) || (ofc.endManholePit?.images?.length > 0 || ofc.endManholePit?.videos?.length > 0)) && (
-        <div className="space-y-6">
-          {(ofc.startManholePit?.images?.length > 0 || ofc.startManholePit?.videos?.length > 0) && (
+      {(startMedia.images.length > 0 || startMedia.videos.length > 0 || endMedia.images.length > 0 || endMedia.videos.length > 0) && (
+        <div className="space-y-5">
+          {(startMedia.images.length > 0 || startMedia.videos.length > 0) && (
             <div className="space-y-3">
-              <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-green-500" />
-                Start Point Media
+              <h3 className="flex items-center gap-2 text-[13px] font-semibold text-gray-800">
+                <span className="w-1 h-4 rounded-full bg-gradient-to-b from-[#6B5FCF] to-sky-400" />
+                Start point media
               </h3>
-              <MediaGallery compact images={ofc.startManholePit?.images} videos={ofc.startManholePit?.videos} title="OFC start point media" />
+              <MediaGallery compact images={startMedia.images} videos={startMedia.videos} title="OFC start point media" />
             </div>
           )}
-          {(ofc.endManholePit?.images?.length > 0 || ofc.endManholePit?.videos?.length > 0) && (
+          {(endMedia.images.length > 0 || endMedia.videos.length > 0) && (
             <div className="space-y-3">
-              <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-red-500" />
-                End Point Media
+              <h3 className="flex items-center gap-2 text-[13px] font-semibold text-gray-800">
+                <span className="w-1 h-4 rounded-full bg-gradient-to-b from-[#6B5FCF] to-sky-400" />
+                End point media
               </h3>
-              <MediaGallery compact images={ofc.endManholePit?.images} videos={ofc.endManholePit?.videos} title="OFC end point media" />
+              <MediaGallery compact images={endMedia.images} videos={endMedia.videos} title="OFC end point media" />
             </div>
           )}
         </div>

@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { authService } from "@/services/auth.service";
 import { regionService } from "@/services/region.service";
 import { pitService } from "@/services/pit.service";
+import { exactDecimal } from "@/lib/coord";
 import { manholeService } from "@/services/manhole.service";
 import { ofcService } from "@/services/ofc.service";
 import { trenchService } from "@/services/trench.service";
@@ -191,13 +192,13 @@ function firstValue(record: any, keys: string[]): unknown {
 }
 
 function coord(value: unknown): string {
-  if (value == null || value === "") return "";
-  const raw =
-    typeof value === "object" && value && "$numberDecimal" in value
-      ? (value as { $numberDecimal: string }).$numberDecimal
-      : value;
-  const number = typeof raw === "number" ? raw : parseFloat(String(raw));
-  return Number.isFinite(number) ? number.toFixed(6) : "";
+  return exactDecimal(value);
+}
+
+function storedCoord(record: any, key: "latitude" | "longitude"): unknown {
+  if (!record) return "";
+  const exactKey = key === "latitude" ? "latitudeExact" : "longitudeExact";
+  return record[exactKey] ?? record[key];
 }
 
 function text(value: unknown): string {
@@ -359,8 +360,8 @@ function buildRows(
   sources.pits.forEach((item) =>
     pushRow(rows, "Pit", item, place(item), users, {
       name: text(item.name),
-      latitude: item.latitude,
-      longitude: item.longitude,
+      latitude: storedCoord(item, "latitude"),
+      longitude: storedCoord(item, "longitude"),
       details: [item.roadside, item.depth != null ? `Depth ${item.depth}` : "", item.chainageNumber != null ? `Chainage ${item.chainageNumber}` : ""]
         .filter(Boolean)
         .join(" · "),
@@ -369,80 +370,80 @@ function buildRows(
   sources.manholes.forEach((item) =>
     pushRow(rows, "Manhole", item, place(item), users, {
       name: text(item.pit?.name) || text(item.typeOfPit) || "Manhole",
-      latitude: item.pit?.latitude,
-      longitude: item.pit?.longitude,
+      latitude: storedCoord(item.pit, "latitude"),
+      longitude: storedCoord(item.pit, "longitude"),
       details: [item.typeOfPit, item.sizeOfPit].filter(Boolean).join(" · "),
     })
   );
   sources.trenches.forEach((item) =>
     pushRow(rows, "Trench", item, place(item), users, {
       name: text(item.name) || "Trench",
-      latitude: item.startPit?.latitude,
-      longitude: item.startPit?.longitude,
+      latitude: storedCoord(item.startPit, "latitude"),
+      longitude: storedCoord(item.startPit, "longitude"),
       details: [item.trenchType, item.trenchLength != null ? `Length ${item.trenchLength}` : ""].filter(Boolean).join(" · "),
     })
   );
   sources.ofc.forEach((item) =>
     pushRow(rows, "OFC", item, place(item), users, {
       name: text(item.makeAndSize) || text(item.drumId) || "OFC",
-      latitude: item.startManholePit?.latitude,
-      longitude: item.startManholePit?.longitude,
+      latitude: storedCoord(item.startManholePit, "latitude"),
+      longitude: storedCoord(item.startManholePit, "longitude"),
       details: [item.typeOfOFC, item.lengthOfOfcUsed != null ? `Used ${item.lengthOfOfcUsed}` : ""].filter(Boolean).join(" · "),
     })
   );
   sources.couplers.forEach((item) =>
     pushRow(rows, "Coupler", item, place(item), users, {
       name: text(item.pit?.name) || text(item.couplerType) || "Coupler",
-      latitude: item.pit?.latitude,
-      longitude: item.pit?.longitude,
+      latitude: storedCoord(item.pit, "latitude"),
+      longitude: storedCoord(item.pit, "longitude"),
       details: [item.couplerType, item.makeAndSize].filter(Boolean).join(" · "),
     })
   );
   sources.blowing.forEach((item) =>
     pushRow(rows, "Blowing", item, place(item), users, {
       name: text(item.name) || text(item.typeOfManhole) || "Blowing",
-      latitude: item.latitude,
-      longitude: item.longitude,
+      latitude: storedCoord(item, "latitude"),
+      longitude: storedCoord(item, "longitude"),
       details: [item.typeOfManhole, item.sizeOfManhole].filter(Boolean).join(" · "),
     })
   );
   sources.racks.forEach((item) =>
     pushRow(rows, "Rack", item, place(item), users, {
       name: text(item.rackType) || "Rack",
-      latitude: item.latitude,
-      longitude: item.longitude,
+      latitude: storedCoord(item, "latitude"),
+      longitude: storedCoord(item, "longitude"),
       details: text(item.rackType),
     })
   );
   sources.poles.forEach((item) =>
     pushRow(rows, "Pole", item, place(item), users, {
       name: text(item.name) || text(item.poleType) || "Pole",
-      latitude: item.latitude,
-      longitude: item.longitude,
+      latitude: storedCoord(item, "latitude"),
+      longitude: storedCoord(item, "longitude"),
       details: text(item.poleType || item.type),
     })
   );
   sources.spans.forEach((item) =>
     pushRow(rows, "Span", item, place(item), users, {
       name: text(item.name) || "Span",
-      latitude: item.startPole?.latitude,
-      longitude: item.startPole?.longitude,
+      latitude: storedCoord(item.startPole, "latitude"),
+      longitude: storedCoord(item.startPole, "longitude"),
       details: [text(item.spanType || item.type), item.length != null ? `Length ${item.length}` : ""].filter(Boolean).join(" · "),
     })
   );
   sources.fdps.forEach((item) =>
     pushRow(rows, "FDP", item, place(item), users, {
       name: text(item.name) || "FDP",
-      latitude: item.latitude ?? item.pole?.latitude,
-      longitude: item.longitude ?? item.pole?.longitude,
+      latitude: storedCoord(item, "latitude") || storedCoord(item.pole, "latitude"),
+      longitude: storedCoord(item, "longitude") || storedCoord(item.pole, "longitude"),
       details: text(item.type),
     })
   );
   sources.assets.forEach((item) =>
     pushRow(rows, "Asset", item, place(item), users, {
       name: text(item.name) || text(item.assetType) || text(item.type) || "Asset",
-      latitude: item.latitude,
-      longitude: item.longitude,
+      latitude: storedCoord(item, "latitude"),
+      longitude: storedCoord(item, "longitude"),
       details: text(item.assetType || item.type),
     })
   );
@@ -721,8 +722,8 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
         "User",
         "Created On",
         "Updated On",
-        "Latitude",
-        "Longitude",
+        "Lat",
+        "Long",
         "Accuracy",
         "Details",
       ];

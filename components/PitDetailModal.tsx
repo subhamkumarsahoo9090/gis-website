@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { regionService } from "@/services/region.service";
 import { pitService } from "@/services/pit.service";
 import SelectField from "./SelectField";
@@ -16,6 +16,7 @@ interface PitDetailModalProps {
 }
 
 export function PitDetailModal({ pit, isOpen, onClose, onSave }: PitDetailModalProps) {
+  const panelRef = useRef<HTMLDivElement>(null);
   const [activeTab, setActiveTab] = useState<'details' | 'edit'>('details');
   const [isEditing, setIsEditing] = useState(false);
   const [editedPit, setEditedPit] = useState(pit);
@@ -29,6 +30,10 @@ export function PitDetailModal({ pit, isOpen, onClose, onSave }: PitDetailModalP
   const [newImages, setNewImages] = useState<File[]>([]);
   const [newVideos, setNewVideos] = useState<File[]>([]);
 const {pitUpdateFlag,setPitUpdateFlag}=useAuth();
+  useEffect(() => {
+    if (isOpen) panelRef.current?.focus({ preventScroll: true });
+  }, [isOpen]);
+
   useEffect(() => {
     const fetchBlockInfo = async () => {
       const blockId = refId(pit.blockcode);
@@ -284,15 +289,19 @@ const {pitUpdateFlag,setPitUpdateFlag}=useAuth();
   };
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[2000]" style={{ top: 88 }}>
+    <div className="fixed inset-0 z-[2000]">
       <button
         type="button"
         aria-label="Close details"
-        className="absolute top-0 bottom-0 right-0 bg-slate-900/40 pit-backdrop"
-        style={{ left: "var(--sidebar-w, 0px)" }}
+        className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm pit-backdrop"
         onClick={onClose}
       />
-      <div className="absolute top-0 right-0 h-full bg-white border-l border-[#e6e8ee] shadow-xl flex flex-col pit-drawer" style={{ width: "40vw" }}>
+      <div
+        className="absolute right-0 bottom-0 z-10 bg-white border-l border-[#e6e8ee] shadow-2xl flex flex-col pit-drawer outline-none"
+        style={{ top: 0, width: "40vw" }}
+        tabIndex={-1}
+        ref={panelRef}
+      >
         <style>{`
           @keyframes pit-drawer-in {
             from { transform: translateX(100%); }

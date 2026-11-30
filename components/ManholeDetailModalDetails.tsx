@@ -1,6 +1,8 @@
-import { useState } from "react";
 import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
+import { SpecCards, UploadDropzone } from "./DetailBits";
+import { collectMedia } from "@/lib/media";
+import { latText, lngText } from "@/lib/coord";
 
 interface ManholeDetailModalDetailsProps {
   manhole: any;
@@ -23,27 +25,17 @@ export function ManholeDetailModalDetails({
   handleVideoUpload,
   handleUploadMedia,
 }: ManholeDetailModalDetailsProps) {
+  const media = collectMedia(manhole);
   return (
-    <div className="space-y-6">
-      {/* Specifications Grid */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-xl border border-purple-200">
-          <p className="text-sm text-purple-700 font-semibold mb-1">Depth</p>
-          <p className="text-2xl font-bold text-gray-900">{manhole.depth || 0}m</p>
-        </div>
-        <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-xl border border-blue-200">
-          <p className="text-sm text-blue-700 font-semibold mb-1">Centre Line Distance</p>
-          <p className="text-2xl font-bold text-gray-900">{manhole.centreLineDistance || 0}m</p>
-        </div>
-        <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-xl border border-green-200">
-          <p className="text-sm text-green-700 font-semibold mb-1">Size</p>
-          <p className="text-2xl font-bold text-gray-900">{manhole.sizeOfManhole || 'N/A'}</p>
-        </div>
-        <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-xl border border-orange-200">
-          <p className="text-sm text-orange-700 font-semibold mb-1">Roadside</p>
-          <p className="text-2xl font-bold text-gray-900">{manhole.roadside || 'N/A'}</p>
-        </div>
-      </div>
+    <div className="space-y-5">
+      <SpecCards
+        items={[
+          { label: "Depth", value: `${manhole.depth || 0}m` },
+          { label: "Centre line", value: `${manhole.centreLineDistance || 0}m` },
+          { label: "Size", value: manhole.sizeOfManhole || "N/A" },
+          { label: "Roadside", value: manhole.roadside || "N/A" },
+        ]}
+      />
 
       {/* Detailed Info */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -53,18 +45,10 @@ export function ManholeDetailModalDetails({
             <div>
               <label className="block text-sm font-medium text-gray-600 mb-1">Coordinates</label>
               <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-red-500"></div>
-                  <span className="font-mono text-sm text-gray-700">
-                    Lat: {manhole.pit?.latitude?.toFixed(6) || 'N/A'}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 mt-2">
-                  <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-                  <span className="font-mono text-sm text-gray-700">
-                    Lng: {manhole.pit?.longitude?.toFixed(6) || 'N/A'}
-                  </span>
-                </div>
+                <span className="font-mono text-sm text-gray-700">
+                  <span className="text-gray-500">Lat</span> {latText(manhole.pit)}
+                  <span className="text-gray-500 ml-3">Long</span> {lngText(manhole.pit)}
+                </span>
               </div>
             </div>
 
@@ -113,54 +97,15 @@ export function ManholeDetailModalDetails({
         </div>
       </div>
 
-      {/* Upload Media Section */}
-      <div className="space-y-4">
-        <h3 className="font-bold text-lg text-gray-800">Upload Media</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Upload Images
-            </label>
-            <input
-              type="file"
-              accept="image/*"
-              multiple
-              onChange={handleImageUpload}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              Upload Videos
-            </label>
-            <input
-              type="file"
-              accept="video/*"
-              multiple
-              onChange={handleVideoUpload}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-600 focus:border-transparent"
-            />
-          </div>
-        </div>
-        {(newImages.length > 0 || newVideos.length > 0) && (
-          <div className="flex gap-4">
-            <button
-              onClick={handleUploadMedia}
-              className="px-6 py-3 bg-gradient-to-r from-purple-600 to-indigo-600 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-indigo-700 transition-all shadow-lg hover:shadow-xl"
-            >
-              Upload Media
-            </button>
-            <span className="text-sm text-gray-600 self-center">
-              {newImages.length > 0 && `${newImages.length} image(s)`}
-              {newImages.length > 0 && newVideos.length > 0 && ', '}
-              {newVideos.length > 0 && `${newVideos.length} video(s)`}
-            </span>
-          </div>
-        )}
-      </div>
+      <UploadDropzone
+        newImages={newImages}
+        newVideos={newVideos}
+        onImages={handleImageUpload}
+        onVideos={handleVideoUpload}
+        onUpload={handleUploadMedia}
+      />
 
-      {/* Media Section */}
-      <MediaGallery images={manhole.images} videos={manhole.videos} title={"Manhole media"} />
+      <MediaGallery images={media.images} videos={media.videos} title="Manhole media" />
       <StoredRecord
         data={manhole}
         exclude={["depth", "centreLineDistance", "sizeOfManhole", "roadside", "typeOfManhole", "typeOfPit", "nearestLandmark", "pit"]}

@@ -2,7 +2,10 @@ import { useState, useEffect, useMemo } from "react";
 import { Maximize2, Play } from "lucide-react";
 import { MediaItem, MediaLightbox } from "./MediaLightbox";
 import { StoredRecord } from "./StoredRecord";
-import { blockCodeText } from "@/lib/refId";
+import { SpecCards } from "./DetailBits";
+import { blockCodeText, isDatabaseId, refId } from "@/lib/refId";
+import { collectMedia } from "@/lib/media";
+import { coordPair, latText, lngText } from "@/lib/coord";
 
 interface Landmark {
   name?: string;
@@ -25,38 +28,6 @@ interface PitDetailModalDetailsProps {
   handleUploadMedia: () => void;
   onLandmarkUpdate?: (landmarks: Landmark[], landmarkImageFiles?: { index: number; file: File }[]) => void;
 }
-
-const SPEC_ITEMS: {
-  label: string;
-  getValue: (pit: any) => string;
-  icon: string;
-  accent: { bar: string; icon: string };
-}[] = [
-  {
-    label: "Depth",
-    getValue: (pit) => `${pit.depth || 0}m`,
-    icon: "M19 14l-7 7m0 0l-7-7m7 7V3",
-    accent: { bar: "from-violet-500 to-indigo-500", icon: "bg-violet-100 text-violet-600" },
-  },
-  {
-    label: "Road Offset",
-    getValue: (pit) => `${pit.roadoffset || 0}m`,
-    icon: "M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4",
-    accent: { bar: "from-sky-500 to-cyan-400", icon: "bg-sky-100 text-sky-600" },
-  },
-  {
-    label: "Chainage",
-    getValue: (pit) => String(pit.chainageNumber || "N/A"),
-    icon: "M7 20l4-16m2 16l4-16M6 9h14M4 15h14",
-    accent: { bar: "from-amber-500 to-orange-400", icon: "bg-amber-100 text-amber-600" },
-  },
-  {
-    label: "Roadside",
-    getValue: (pit) => pit.roadside || "N/A",
-    icon: "M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7",
-    accent: { bar: "from-emerald-500 to-teal-400", icon: "bg-emerald-100 text-emerald-600" },
-  },
-];
 
 function SectionTitle({ title }: { title: string }) {
   return (
@@ -81,12 +52,13 @@ export function PitDetailModalDetails({
   onLandmarkUpdate,
 }: PitDetailModalDetailsProps) {
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
+  const collected = useMemo(() => collectMedia(pit), [pit]);
   const mediaItems = useMemo<MediaItem[]>(
     () => [
-      ...(pit.images || []).map((src: string) => ({ type: "image" as const, src })),
-      ...(pit.videos || []).map((src: string) => ({ type: "video" as const, src })),
+      ...collected.images.map((src) => ({ type: "image" as const, src })),
+      ...collected.videos.map((src) => ({ type: "video" as const, src })),
     ],
-    [pit.images, pit.videos]
+    [collected]
   );
   const [editingLandmarkIndex, setEditingLandmarkIndex] = useState<number | null>(null);
   const [editedLandmark, setEditedLandmark] = useState<Partial<Landmark>>({});
@@ -96,9 +68,13 @@ export function PitDetailModalDetails({
 
   const [blockCodeCopied, setBlockCodeCopied] = useState(false);
 
+  const blockCode =
+    (typeof blockInfo?.block?.code === "string" && !isDatabaseId(blockInfo.block.code) ? blockInfo.block.code : "") ||
+    blockCodeText(pit.blockcode);
+
   const handleCopyBlockCode = async () => {
     try {
-      await navigator.clipboard.writeText(blockCodeText(pit.blockcode));
+      await navigator.clipboard.writeText(blockCode);
       setBlockCodeCopied(true);
       setTimeout(() => setBlockCodeCopied(false), 1500);
     } catch {
@@ -110,7 +86,7 @@ export function PitDetailModalDetails({
 
   const handleCopyCoords = async () => {
     try {
-      await navigator.clipboard.writeText(`${pit.latitude}, ${pit.longitude}`);
+      await navigator.clipboard.writeText(coordPair(pit));
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
@@ -161,39 +137,14 @@ export function PitDetailModalDetails({
 
   return (
     <div className="space-y-5">
-      <StoredRecord
-        data={pit}
-        exclude={[
-          "name",
-          "depth",
-          "roadoffset",
-          "chainageNumber",
-          "roadside",
-          "latitude",
-          "longitude",
-          "blockcode",
-          "isManHole",
-          "isCoupler",
-          "landmarks",
+      <SpecCards
+        items={[
+          { label: "Depth", value: `${pit.depth || 0}m` },
+          { label: "Road Offset", value: `${pit.roadoffset || 0}m` },
+          { label: "Chainage", value: pit.chainageNumber != null && pit.chainageNumber !== "" ? String(pit.chainageNumber) : "N/A" },
+          { label: "Accuracy", value: pit.accuracy != null && pit.accuracy !== "" ? `${pit.accuracy} m` : "—" },
         ]}
       />
-
-      <div className="grid grid-cols-4 gap-2">
-        {SPEC_ITEMS.map(({ label, getValue, icon, accent }) => (
-          <div key={label} className="relative min-w-0 overflow-hidden rounded-[6px] border border-[#e6e8ee] bg-white px-2.5 py-2.5">
-            <span className={`absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r ${accent.bar}`} />
-            <div className="flex items-center gap-1.5">
-              <span className={`shrink-0 w-6 h-6 rounded-[6px] flex items-center justify-center ${accent.icon}`}>
-                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={icon} />
-                </svg>
-              </span>
-              <p className="text-[11px] text-gray-500 truncate">{label}</p>
-            </div>
-            <p className="text-base font-semibold text-gray-900 truncate mt-1.5">{getValue(pit)}</p>
-          </div>
-        ))}
-      </div>
 
       {/* Detailed Info */}
       <div className="grid grid-cols-1 gap-4">
@@ -204,9 +155,9 @@ export function PitDetailModalDetails({
               <label className="block text-[12px] font-medium text-gray-500 mb-1">Coordinates</label>
               <div className="rounded-[6px] border border-[#e6e8ee] bg-gradient-to-r from-[#f5f3ff] to-[#f0f9ff] px-3 py-2.5">
                 <div className="flex items-center gap-3">
-                  <div className="flex-1 min-w-0 flex items-center gap-4 font-mono text-sm text-gray-800">
-                    <span className="min-w-0 truncate"><span className="text-gray-500">Lat</span> {pit.latitude?.toFixed(6) || "N/A"}</span>
-                    <span className="min-w-0 truncate"><span className="text-gray-500">Lng</span> {pit.longitude?.toFixed(6) || "N/A"}</span>
+                  <div className="flex-1 min-w-0 truncate font-mono text-sm text-gray-800">
+                    <span className="text-gray-500">Lat</span> {latText(pit)}
+                    <span className="text-gray-500 ml-3">Long</span> {lngText(pit)}
                   </div>
                   {hasCoords && (
                     <div className="shrink-0 flex items-center gap-1">
@@ -226,7 +177,7 @@ export function PitDetailModalDetails({
                         {copied ? "Copied" : "Copy"}
                       </button>
                       <a
-                        href={`https://www.google.com/maps?q=${pit.latitude},${pit.longitude}`}
+                        href={`https://www.google.com/maps?q=${latText(pit, "")},${lngText(pit, "")}`}
                         target="_blank"
                         rel="noopener noreferrer"
                         title="Open in Google Maps"
@@ -260,11 +211,11 @@ export function PitDetailModalDetails({
                   <div className="px-3 py-3 border-b border-[#eef0f3] bg-gradient-to-r from-[#faf9ff] to-[#f5f7ff]">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B5FCF]">Assigned block</p>
                     <p className="text-base font-semibold text-gray-900 mt-0.5 truncate">{blockInfo.block?.name || "N/A"}</p>
-                    <div className="mt-2 flex items-center gap-2">
-                      <span className="min-w-0 truncate px-2 py-0.5 rounded-[6px] bg-white border border-[#e6e8ee] font-mono text-[11px] text-gray-700">
-                        {blockCodeText(pit.blockcode) || "N/A"}
-                      </span>
-                      {blockCodeText(pit.blockcode) && (
+                    {blockCode && (
+                      <div className="mt-2 flex items-center gap-2">
+                        <span className="min-w-0 truncate px-2 py-0.5 rounded-[6px] bg-white border border-[#e6e8ee] font-mono text-[11px] text-gray-700">
+                          {blockCode}
+                        </span>
                         <button
                           type="button"
                           onClick={handleCopyBlockCode}
@@ -272,8 +223,8 @@ export function PitDetailModalDetails({
                         >
                           {blockCodeCopied ? "Copied" : "Copy"}
                         </button>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="grid grid-cols-2 divide-x divide-[#eef0f3]">
@@ -298,7 +249,7 @@ export function PitDetailModalDetails({
                     </div>
                   )}
                 </div>
-              ) : blockCodeText(pit.blockcode) ? (
+              ) : refId(pit.blockcode) ? (
                 <div className="bg-gradient-to-r from-yellow-50 to-orange-50 p-4 rounded-[6px] border border-yellow-200">
                   <div className="flex items-center gap-3">
                     <div className="flex-shrink-0">
@@ -309,7 +260,7 @@ export function PitDetailModalDetails({
                     <div>
                       <div className="font-semibold text-gray-800">Block Information Unavailable</div>
                       <div className="text-sm text-gray-600 mt-1">
-                        Block code <span className="font-mono font-semibold">{blockCodeText(pit.blockcode)}</span> found but details couldn't be loaded
+                        This pit is assigned to a block, but the block details couldn't be loaded
                       </div>
                     </div>
                   </div>
@@ -337,6 +288,12 @@ export function PitDetailModalDetails({
           <SectionTitle title="Features" />
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-2">
+              <div className="col-span-2 flex items-center justify-between gap-2 rounded-[6px] border border-[#e6e8ee] bg-white px-3 py-2.5">
+                <span className="text-sm font-medium text-gray-800">Roadside</span>
+                <span className="shrink-0 px-2 py-0.5 rounded-[6px] text-[11px] font-semibold bg-[#f5f3ff] text-[#6B5FCF]">
+                  {pit.roadside || "N/A"}
+                </span>
+              </div>
               {[
                 { name: "Manhole", active: !!pit.isManHole, icon: "M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" },
                 { name: "Coupler", active: !!pit.isCoupler, icon: "M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" },
@@ -436,25 +393,25 @@ export function PitDetailModalDetails({
                               </div>
                               <div className="flex-1 space-y-3 min-w-0">
                                 <div>
-                                  <label className="block text-xs font-medium text-gray-600 mb-1">Latitude</label>
+                                  <label className="block text-xs font-medium text-gray-600 mb-1">Lat</label>
                                   <input
                                     type="number"
                                     step="0.000001"
                                     value={editedLandmark.latitude ?? landmark.latitude ?? ''}
                                     onChange={(e) => setEditedLandmark((prev) => ({ ...prev, latitude: parseFloat(e.target.value) || undefined }))}
                                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-[6px] focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-                                    placeholder="Latitude"
+                                    placeholder="Lat"
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-xs font-medium text-gray-600 mb-1">Longitude</label>
+                                  <label className="block text-xs font-medium text-gray-600 mb-1">Long</label>
                                   <input
                                     type="number"
                                     step="0.000001"
                                     value={editedLandmark.longitude ?? landmark.longitude ?? ''}
                                     onChange={(e) => setEditedLandmark((prev) => ({ ...prev, longitude: parseFloat(e.target.value) || undefined }))}
                                     className="w-full px-3 py-2 text-sm border border-gray-300 rounded-[6px] focus:ring-2 focus:ring-amber-500 focus:border-transparent"
-                                    placeholder="Longitude"
+                                    placeholder="Long"
                                   />
                                 </div>
                               </div>
@@ -480,20 +437,10 @@ export function PitDetailModalDetails({
                                   {displayLandmark.name && (
                                     <p className="font-semibold text-gray-800 mb-2">{displayLandmark.name}</p>
                                   )}
-                                  <div className="space-y-1">
-                                    <div className="flex items-center gap-2">
-                                      <span className="w-2 h-2 rounded-full bg-red-500 flex-shrink-0"></span>
-                                      <span className="font-mono text-sm text-gray-700">
-                                        Lat: {displayLandmark.latitude?.toFixed(6) ?? 'N/A'}
-                                      </span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                      <span className="w-2 h-2 rounded-full bg-blue-500 flex-shrink-0"></span>
-                                      <span className="font-mono text-sm text-gray-700">
-                                        Lng: {displayLandmark.longitude?.toFixed(6) ?? 'N/A'}
-                                      </span>
-                                    </div>
-                                  </div>
+                                  <p className="font-mono text-sm text-gray-700">
+                                    <span className="text-gray-500">Lat</span> {latText(displayLandmark)}
+                                    <span className="text-gray-500 ml-3">Long</span> {lngText(displayLandmark)}
+                                  </p>
                                 </div>
                                 {onLandmarkUpdate && (
                                   <button
@@ -519,6 +466,24 @@ export function PitDetailModalDetails({
           </div>
         </div>
       </div>
+
+      <StoredRecord
+        data={pit}
+        exclude={[
+          "name",
+          "depth",
+          "roadoffset",
+          "chainageNumber",
+          "roadside",
+          "accuracy",
+          "latitude",
+          "longitude",
+          "blockcode",
+          "isManHole",
+          "isCoupler",
+          "landmarks",
+        ]}
+      />
 
       {/* Upload Media Section */}
       <div className="space-y-4">
@@ -587,19 +552,19 @@ export function PitDetailModalDetails({
       </div>
 
       {/* Media Section */}
-      {(pit.images?.length > 0 || pit.videos?.length > 0) && (
+      {(collected.images.length > 0 || collected.videos.length > 0) && (
         <div className="space-y-6">
           {/* Images */}
-          {pit.images?.length > 0 && (
+          {collected.images.length > 0 && (
             <div className="space-y-4">
               <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
                 <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clipRule="evenodd" />
                 </svg>
-                Images ({pit.images.length})
+                Images ({collected.images.length})
               </h3>
               <div className="flex flex-wrap gap-2">
-                {pit.images.map((img: string, idx: number) => (
+                {collected.images.map((img: string, idx: number) => (
                   <button
                     key={idx}
                     type="button"
@@ -628,20 +593,20 @@ export function PitDetailModalDetails({
           )}
 
           {/* Videos */}
-          {pit.videos?.length > 0 && (
+          {collected.videos.length > 0 && (
             <div className="space-y-4">
               <h3 className="font-bold text-lg text-gray-800 flex items-center gap-2">
                 <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
                   <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
                 </svg>
-                Videos ({pit.videos.length})
+                Videos ({collected.videos.length})
               </h3>
               <div className="grid grid-cols-2 gap-2">
-                {pit.videos.map((video: any, idx: number) => (
+                {collected.videos.map((video: string, idx: number) => (
                   <button
                     key={idx}
                     type="button"
-                    onClick={() => setViewerIndex((pit.images?.length || 0) + idx)}
+                    onClick={() => setViewerIndex(collected.images.length + idx)}
                     title="Click to play"
                     className="group relative aspect-video rounded-[6px] overflow-hidden border border-gray-200 bg-slate-100 hover:border-[#6B5FCF] transition-colors"
                   >
