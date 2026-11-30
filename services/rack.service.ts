@@ -1,6 +1,6 @@
 import api from "@/lib/axios";
 import { API_ROUTES } from "@/lib/apiRoutes";
-import { withExactCoords } from "@/lib/coord";
+import { coordNumber, exactDecimal, withExactCoords } from "@/lib/coord";
 
 type Decimal = { $numberDecimal: string } | number | string;
 
@@ -28,7 +28,17 @@ export interface Rack extends Omit<RackRecord, "latitude" | "longitude"> {
 class RackService {
   async getRacks(): Promise<Rack[]> {
     const res = await api.get<{ success: boolean; data: RackRecord[] }>(API_ROUTES.RACKS);
-    return (res.data.data || []).map((rack) => withExactCoords(rack));
+    return (res.data.data || []).map((rack) => {
+      const latitudeExact = exactDecimal(rack.latitude);
+      const longitudeExact = exactDecimal(rack.longitude);
+      return {
+        ...withExactCoords(rack),
+        latitude: coordNumber(latitudeExact),
+        longitude: coordNumber(longitudeExact),
+        ...(latitudeExact ? { latitudeExact } : {}),
+        ...(longitudeExact ? { longitudeExact } : {}),
+      };
+    });
   }
 }
 
