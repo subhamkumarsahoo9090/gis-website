@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleMarker, Polygon, Polyline, Popup, useMap } from "react-leaflet";
+import { CircleMarker, Polygon, Polyline, Popup, Tooltip, useMap } from "react-leaflet";
 import { useEffect, useRef } from "react";
 import { useExternalData, type ExternalFile } from "@/lib/externalData";
 import type { KmlFeature } from "@/lib/kml";
@@ -33,9 +33,9 @@ function FlyToFile({ file, token }: { file: ExternalFile | undefined; token: num
       map.invalidateSize();
       map.fitBounds(bounds, {
         paddingTopLeft: [36, 36],
-        paddingBottomRight: [400, 48],
+        paddingBottomRight: [390, 48],
         maxZoom: 16,
-        animate: false,
+        animate: true,
       });
     };
     map.whenReady(fit);
@@ -79,11 +79,26 @@ function Shape({ feature }: { feature: KmlFeature }) {
   if (feature.kind === "point" ? positions.length < 1 : positions.length < (feature.kind === "polygon" ? 3 : 2)) {
     return null;
   }
-  const popup = (
-    <Popup maxWidth={280}>
-      <FeaturePopup feature={feature} />
-    </Popup>
+  const weight = feature.weight || 3;
+  const details = (
+    <>
+      <Tooltip direction="top" opacity={1}>
+        <span className="text-xs font-medium text-gray-900">{feature.name || "Imported shape"}</span>
+      </Tooltip>
+      <Popup maxWidth={280}>
+        <FeaturePopup feature={feature} />
+      </Popup>
+    </>
   );
+  const hover = {
+    mouseover: (event: { target: { setStyle: (style: object) => void; bringToFront?: () => void } }) => {
+      event.target.setStyle({ weight: weight + 3 });
+      event.target.bringToFront?.();
+    },
+    mouseout: (event: { target: { setStyle: (style: object) => void } }) => {
+      event.target.setStyle({ weight });
+    },
+  };
   if (feature.kind === "point") {
     return (
       <CircleMarker
@@ -96,8 +111,9 @@ function Shape({ feature }: { feature: KmlFeature }) {
           fillOpacity: feature.fillOpacity || 1,
           opacity: 1,
         }}
+        eventHandlers={hover}
       >
-        {popup}
+        {details}
       </CircleMarker>
     );
   }
@@ -107,13 +123,14 @@ function Shape({ feature }: { feature: KmlFeature }) {
         positions={feature.holes.length ? [positions, ...feature.holes] : positions}
         pathOptions={{
           color: feature.color,
-          weight: feature.weight,
+          weight,
           opacity: feature.opacity,
           fillColor: feature.fillColor,
           fillOpacity: feature.fillOpacity,
         }}
+        eventHandlers={hover}
       >
-        {popup}
+        {details}
       </Polygon>
     );
   }
@@ -122,13 +139,14 @@ function Shape({ feature }: { feature: KmlFeature }) {
       positions={positions}
       pathOptions={{
         color: feature.color,
-        weight: feature.weight,
+        weight,
         opacity: feature.opacity,
         lineCap: "round",
         lineJoin: "round",
       }}
+      eventHandlers={hover}
     >
-      {popup}
+      {details}
     </Polyline>
   );
 }

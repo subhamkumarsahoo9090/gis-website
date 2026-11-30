@@ -75,6 +75,99 @@ async function searchExact(parts: string[]): Promise<GeocodedArea | null> {
   return null;
 }
 
+export type LocationHit = {
+  id: string;
+  name: string;
+  detail: string;
+  bounds: [[number, number], [number, number]];
+  osmType?: string;
+  osmId?: string;
+  geojson?: { type: string } | null;
+};
+
+const locationCache = new Map<string, LocationHit[]>();
+
+/** Free-text place search used by the header. Does not draw or change map layers. */
+export async function searchLocations(query: string): Promise<LocationHit[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  const key = q.toLowerCase();
+  if (locationCache.has(key)) return locationCache.get(key) || [];
+
+  const params = new URLSearchParams({
+    q,
+    format: "jsonv2",
+    limit: "6",
+    countrycodes: "in",
+  });
+  const res = await fetch(`${NOMINATIM_URL}?${params.toString()}`, {
+    headers: { "Accept-Language": "en" },
+  });
+  if (!res.ok) throw new Error(`Geocoding failed with status ${res.status}`);
+
+  const hits = await res.json();
+  const places: LocationHit[] = Array.isArray(hits)
+    ? hits.flatMap((hit) => {
+        if (!Array.isArray(hit?.boundingbox)) return [];
+        const [south, north, west, east] = hit.boundingbox.map(Number);
+        if (![south, north, west, east].every(Number.isFinite)) return [];
+        const latPad = north - south < 0.02 ? 0.02 : (north - south) * 0.06;
+        const lngPad = east - west < 0.02 ? 0.02 : (east - west) * 0.06;
+        const parts = String(hit.display_name || q)
+          .split(",")
+          .map((part: string) => part.trim())
+          .filter(Boolean);
+        return [
+          {
+            id: String(hit.place_id || hit.osm_id || parts[0]),
+            name: parts[0] || q,
+            detail: parts.slice(1, 3).join(", "),
+            osmType: typeof hit.osm_type === "string" ? hit.osm_type : undefined,
+            osmId: hit.osm_id != null ? String(hit.osm_id) : undefined,
+            bounds: [
+              [south - latPad, west - lngPad],
+              [north + latPad, east + lngPad],
+            ] as [[number, number], [number, number]],
+          },
+        ];
+      })
+    : [];
+
+  locationCache.set(key, places);
+  return places;
+}
+
+/** Loads the real outline so the map can cover that area and frame it. */
+export async function coverLocation(place: LocationHit): Promise<LocationHit> {
+  if (!place.osmId || !place.osmType) return place;
+  const prefix = place.osmType === "relation" ? "R" : place.osmType === "way" ? "W" : "N";
+  const params = new URLSearchParams({
+    osm_ids: `${prefix}${place.osmId}`,
+    format: "jsonv2",
+    polygon_geojson: "1",
+    polygon_threshold: "0.0015",
+  });
+  const res = await fetch(`https://nominatim.openstreetmap.org/lookup?${params.toString()}`, {
+    headers: { "Accept-Language": "en" },
+  });
+  if (!res.ok) return place;
+  const [hit] = await res.json();
+  if (!hit) return place;
+  const geojson =
+    hit.geojson && (hit.geojson.type === "Polygon" || hit.geojson.type === "MultiPolygon") ? hit.geojson : null;
+  let bounds = place.bounds;
+  if (Array.isArray(hit.boundingbox)) {
+    const [south, north, west, east] = hit.boundingbox.map(Number);
+    if ([south, north, west, east].every(Number.isFinite)) {
+      bounds = [
+        [south, west],
+        [north, east],
+      ];
+    }
+  }
+  return { ...place, bounds, geojson };
+}
+
 /**
  * Looks up an area from its name path (most specific first, e.g.
  * ["(1126) Dadri", "Greater Noida", "Uttar Pradesh"]). When the area itself

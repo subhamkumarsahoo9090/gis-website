@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { authService } from "@/services/auth.service";
@@ -83,9 +83,9 @@ const PAGE_SIZE = 8;
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const inputClass =
-  "w-full h-8 px-2 text-[13px] border border-gray-300 rounded-[2px] bg-white text-gray-800 outline-none focus:border-[#5a4bd6]";
+  "w-full h-10 px-3 text-sm text-gray-900 bg-white border border-[#e6e8ee] rounded-[6px] outline-none hover:border-[#c9c4f0] focus:border-[#6B5FCF] focus:ring-4 focus:ring-[#6B5FCF]/10 transition-all";
 const lockedClass =
-  "w-full h-8 px-2 text-[13px] border border-gray-300 rounded-[2px] bg-[#e5e5e5] text-gray-700";
+  "w-full h-10 px-3 text-sm text-gray-700 bg-[#f6f7f9] border border-[#e6e8ee] rounded-[6px]";
 
 function asArray(value: unknown): any[] {
   if (Array.isArray(value)) return value;
@@ -544,10 +544,11 @@ function Field({
   children: React.ReactNode;
 }) {
   return (
-    <label className="grid grid-cols-[148px_1fr] items-center gap-3">
-      <span className="text-[13px] text-gray-600 text-right">
+    <label className="block">
+      <span className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wide text-gray-500">
+        <span className="h-3 w-0.5 rounded-full bg-gradient-to-b from-[#6B5FCF] to-sky-400" />
         {label}
-        {required && <span className="text-red-500"> *</span>} :
+        {required && <span className="text-red-500">*</span>}
       </span>
       {children}
     </label>
@@ -555,6 +556,7 @@ function Field({
 }
 
 export default function RowReportPopup({ onClose }: { onClose: () => void }) {
+  const panelRef = useRef<HTMLElement>(null);
   const initial = presetRange("last30");
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [loading, setLoading] = useState(true);
@@ -594,6 +596,7 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
   }, []);
 
   useEffect(() => {
+    panelRef.current?.focus({ preventScroll: true });
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -759,49 +762,85 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
   const durationLabel = DURATION_OPTIONS.find((option) => option.value === duration)?.label || "";
 
   return createPortal(
-    <div className="fixed inset-0 z-[6000] flex items-center justify-center bg-black/35 p-4" onMouseDown={onClose}>
-      <div
-        className="w-[640px] max-w-[96vw] max-h-[92vh] flex flex-col bg-white rounded-md shadow-2xl overflow-hidden"
-        onMouseDown={(event) => event.stopPropagation()}
+    <div className="fixed inset-0 z-[6000]">
+      <button
+        type="button"
+        aria-label="Close export report"
+        className="absolute inset-0 bg-slate-900/35 backdrop-blur-sm report-backdrop"
+        onClick={onClose}
+      />
+      <aside
+        ref={panelRef}
+        tabIndex={-1}
+        className="report-drawer absolute bottom-0 right-0 z-10 flex flex-col border-l border-[#e6e8ee] bg-white shadow-2xl outline-none transition-[width] duration-200"
+        style={{ top: 0, width: step === 1 ? "min(420px, 100vw)" : "min(800px, 100vw)" }}
         role="dialog"
         aria-label="Export Report"
       >
-        <div className="h-10 px-4 bg-[#5a46d6] text-white flex items-center justify-between shrink-0">
-          <h2 className="text-[15px] font-semibold">Export Report</h2>
-          <button type="button" onClick={onClose} className="p-1 hover:bg-white/15 rounded" aria-label="Close">
-            <X size={16} />
-          </button>
-        </div>
-
-        <div className="flex items-center justify-center gap-10 py-3 border-b border-gray-100 shrink-0">
-          <button type="button" onClick={() => setStep(1)} className="flex items-center gap-2 text-[13px] text-[#6d5ce0]">
-            <span className="w-6 h-6 rounded-full bg-[#d9d0fb] text-[#3c2d86] text-xs font-semibold flex items-center justify-center">
-              1
-            </span>
-            Filter Data
-          </button>
-          <button
-            type="button"
-            onClick={() => !loading && !rangeInvalid && setStep(2)}
-            className={`flex items-center gap-2 text-[13px] ${step === 2 ? "text-[#6d5ce0]" : "text-gray-400"}`}
-          >
-            <span
-              className={`w-6 h-6 rounded-full text-xs font-semibold flex items-center justify-center ${
-                step === 2 ? "bg-[#d9d0fb] text-[#3c2d86]" : "border border-gray-300 text-gray-500"
-              }`}
+        <style>{`
+          @keyframes report-drawer-in {
+            from { transform: translateX(100%); }
+            to { transform: translateX(0); }
+          }
+          .report-drawer { animation: report-drawer-in 0.28s ease-out; }
+          @keyframes report-backdrop-in {
+            from { opacity: 0; }
+            to { opacity: 1; }
+          }
+          .report-backdrop { animation: report-backdrop-in 0.28s ease-out; }
+        `}</style>
+        <div className="h-1 bg-gradient-to-r from-[#6B5FCF] via-indigo-500 to-sky-400" />
+        <div className="border-b border-[#eef0f3] bg-gradient-to-b from-[#f5f3ff] to-white px-4 py-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h2 className="truncate text-base font-semibold text-gray-900">Export Report</h2>
+                <span className="shrink-0 rounded-[6px] bg-[#6B5FCF]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#6B5FCF]">
+                  {step === 1 ? "Filter" : "Summary"}
+                </span>
+              </div>
+              <p className="mt-0.5 truncate text-xs text-gray-500">
+                {step === 1 ? "Choose region, user, and the date range to include" : "Review the matching records, then generate the file"}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="shrink-0 rounded-[6px] p-1.5 text-gray-500 transition-all duration-200 hover:rotate-90 hover:bg-white hover:text-gray-800 hover:shadow-sm"
+              aria-label="Close"
             >
-              2
-            </span>
-            Summary
-          </button>
+              <X size={18} />
+            </button>
+          </div>
+          <div className="mt-3 flex items-center gap-2">
+            <button type="button" onClick={() => setStep(1)} className="flex items-center gap-2 text-[12px] font-medium text-[#6B5FCF]">
+              <span className="grid h-5 w-5 place-items-center rounded-full bg-[#6B5FCF] text-[10px] font-semibold text-white">1</span>
+              Filter Data
+            </button>
+            <span className="h-px w-6 bg-[#e6e8ee]" />
+            <button
+              type="button"
+              onClick={() => !loading && !rangeInvalid && setStep(2)}
+              className={`flex items-center gap-2 text-[12px] font-medium ${step === 2 ? "text-[#6B5FCF]" : "text-gray-400"}`}
+            >
+              <span
+                className={`grid h-5 w-5 place-items-center rounded-full text-[10px] font-semibold ${
+                  step === 2 ? "bg-[#6B5FCF] text-white" : "border border-[#e6e8ee] bg-white text-gray-500"
+                }`}
+              >
+                2
+              </span>
+              Summary
+            </button>
+          </div>
         </div>
 
-        <div className="flex-1 overflow-auto px-6 py-5">
+        <div className="flex-1 overflow-auto px-4 py-4">
           {loading ? (
             <p className="py-16 text-center text-sm text-gray-500">Loading survey data…</p>
           ) : step === 1 ? (
             <form
-              className="space-y-3 max-w-[520px] mx-auto"
+              className="space-y-3"
               onSubmit={(event) => {
                 event.preventDefault();
                 if (!rangeInvalid) {
@@ -877,9 +916,8 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
                   ))}
                 </select>
               </Field>
-              <div className="grid grid-cols-[148px_1fr] gap-3">
-                <span />
-                <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="contents">
                   {duration === "custom" ? (
                     <>
                       <input type="date" className={inputClass} value={customFrom} onChange={(event) => setCustomFrom(event.target.value)} required />
@@ -898,7 +936,7 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
             </form>
           ) : (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-[12px]">
+              <div className="grid grid-cols-2 gap-2">
                 <SummaryItem label="Region" value={selectedRegion?.name || "All"} />
                 <SummaryItem label="City" value={selectedCity?.name || "All"} />
                 <SummaryItem label="Parent User" value={catalog?.parentName || "—"} />
@@ -913,7 +951,7 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
               {counts.length > 0 && (
                 <div className="flex flex-wrap gap-2">
                   {counts.map(([type, count]) => (
-                    <span key={type} className="px-2 py-1 rounded-full bg-[#efeaff] text-[#4c3cae] text-[12px] font-medium">
+                    <span key={type} className="rounded-[6px] bg-[#6B5FCF]/10 px-2 py-1 text-[12px] font-medium text-[#6B5FCF]">
                       {type}: {count}
                     </span>
                   ))}
@@ -947,9 +985,9 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
                     : "No survey records were loaded."}
                 </p>
               ) : (
-                <div className="border border-gray-200 rounded overflow-auto">
-                  <table className="w-full min-w-[720px] text-[12px]">
-                    <thead className="bg-gray-50 text-gray-500">
+                <div className="overflow-hidden rounded-[6px] border border-[#e6e8ee]">
+                  <table className="w-full text-[12px]">
+                    <thead className="bg-[#f6f7f9] text-gray-500">
                       <tr>
                         {["Type", "Name", "Region", "City", "User", "Created On", "Details"].map((heading) => (
                           <th key={heading} className="px-2 py-2 text-left font-medium">
@@ -961,13 +999,13 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
                     <tbody>
                       {pageRows.map((row, index) => (
                         <tr key={`${row.entityType}-${row.name}-${index}`} className="border-t border-gray-100">
-                          <td className="px-2 py-2">{row.entityType}</td>
-                          <td className="px-2 py-2 font-medium text-gray-800">{row.name}</td>
-                          <td className="px-2 py-2">{row.region || "—"}</td>
-                          <td className="px-2 py-2">{row.city || "—"}</td>
-                          <td className="px-2 py-2">{row.user}</td>
-                          <td className="px-2 py-2 whitespace-nowrap">{formatWhen(basedOn === "created" ? row.createdAt : row.updatedAt)}</td>
-                          <td className="px-2 py-2 text-gray-600">{row.details || "—"}</td>
+                          <td className="whitespace-nowrap px-2 py-2">{row.entityType}</td>
+                          <td className="max-w-[140px] truncate px-2 py-2 font-medium text-gray-800" title={row.name}>{row.name}</td>
+                          <td className="whitespace-nowrap px-2 py-2">{row.region || "—"}</td>
+                          <td className="whitespace-nowrap px-2 py-2">{row.city || "—"}</td>
+                          <td className="whitespace-nowrap px-2 py-2">{row.user}</td>
+                          <td className="whitespace-nowrap px-2 py-2">{formatWhen(basedOn === "created" ? row.createdAt : row.updatedAt)}</td>
+                          <td className="max-w-[180px] truncate px-2 py-2 text-gray-600" title={row.details || ""}>{row.details || "—"}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -981,10 +1019,10 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
                     Page {page} of {pageCount}
                   </span>
                   <div className="flex gap-2">
-                    <button type="button" className="px-2 py-1 border rounded disabled:opacity-40" disabled={page === 1} onClick={() => setPage((value) => value - 1)}>
+                    <button type="button" className="rounded-[6px] border border-[#e6e8ee] bg-white px-2 py-1 disabled:opacity-40" disabled={page === 1} onClick={() => setPage((value) => value - 1)}>
                       Prev
                     </button>
-                    <button type="button" className="px-2 py-1 border rounded disabled:opacity-40" disabled={page === pageCount} onClick={() => setPage((value) => value + 1)}>
+                    <button type="button" className="rounded-[6px] border border-[#e6e8ee] bg-white px-2 py-1 disabled:opacity-40" disabled={page === pageCount} onClick={() => setPage((value) => value + 1)}>
                       Next
                     </button>
                   </div>
@@ -994,13 +1032,13 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
           )}
         </div>
 
-        <div className="h-14 px-4 bg-[#f3f4f6] border-t border-gray-200 flex items-center justify-end gap-2 shrink-0">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-[#eef0f3] bg-[#f6f7f9] px-4 py-2.5">
           {step === 2 && (
-            <button type="button" onClick={() => setStep(1)} className="h-8 px-4 rounded-[3px] bg-white border border-gray-300 text-sm text-gray-700">
+            <button type="button" onClick={() => setStep(1)} className="h-9 rounded-[6px] border border-[#e6e8ee] bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-[#f6f7f9]">
               Back
             </button>
           )}
-          <button type="button" onClick={reset} className="h-8 px-4 rounded-[3px] bg-[#f5c518] text-sm font-medium text-gray-900">
+          <button type="button" onClick={reset} className="h-9 rounded-[6px] border border-[#e6e8ee] bg-white px-4 text-sm font-semibold text-gray-700 hover:bg-white">
             Reset
           </button>
           {step === 1 ? (
@@ -1011,7 +1049,7 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
                 setPage(1);
                 setStep(2);
               }}
-              className="h-8 px-5 rounded-[3px] bg-[#3b82f6] text-sm font-medium text-white disabled:opacity-50"
+              className="h-9 rounded-[6px] bg-gradient-to-r from-[#6B5FCF] to-indigo-500 px-4 text-sm font-semibold text-white shadow-md shadow-indigo-200 transition-all hover:from-[#5a4fbf] hover:to-indigo-600 disabled:opacity-50"
             >
               Next
             </button>
@@ -1032,13 +1070,13 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
                 coverWithDataDates(catalog.rows);
                 generate(catalog.rows);
               }}
-              className="h-8 px-4 rounded-[3px] bg-[#3b82f6] text-sm font-medium text-white disabled:opacity-50"
+              className="h-9 rounded-[6px] bg-gradient-to-r from-[#6B5FCF] to-indigo-500 px-4 text-sm font-semibold text-white shadow-md shadow-indigo-200 transition-all hover:from-[#5a4fbf] hover:to-indigo-600 disabled:opacity-50"
             >
               {exporting ? "Generating…" : "Generate Report"}
             </button>
           )}
         </div>
-      </div>
+      </aside>
     </div>,
     document.body
   );
@@ -1046,9 +1084,10 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
 
 function SummaryItem({ label, value }: { label: string; value: string }) {
   return (
-    <div className="border border-gray-200 rounded px-2 py-1.5 bg-gray-50">
-      <div className="text-[11px] text-gray-400">{label}</div>
-      <div className="text-gray-800 truncate">{value}</div>
+    <div className="relative min-w-0 overflow-hidden rounded-[6px] border border-[#e6e8ee] bg-white px-2.5 py-2">
+      <span className="absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r from-[#6B5FCF] to-sky-400" />
+      <p className="truncate text-[11px] text-gray-500">{label}</p>
+      <p className="mt-0.5 truncate text-sm font-semibold text-gray-900" title={value}>{value}</p>
     </div>
   );
 }

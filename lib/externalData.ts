@@ -16,6 +16,7 @@ export type ExternalFile = {
   featureCount: number;
   bounds: ParsedKml["bounds"];
   features: KmlFeature[];
+  fileUrl?: string;
 };
 
 type Snapshot = {
@@ -128,6 +129,7 @@ function fromApi(row: {
   featureCount?: number;
   bounds?: ParsedKml["bounds"];
   features?: KmlFeature[];
+  fileUrl?: string;
   createdAt?: string;
 }): ExternalFile {
   const features = Array.isArray(row.features) ? row.features : [];
@@ -142,6 +144,7 @@ function fromApi(row: {
     featureCount: row.featureCount || features.length,
     bounds: row.bounds || null,
     features: features.map((feature, index) => ({ ...feature, id: feature.id || `${row._id}-${index}` })),
+    fileUrl: row.fileUrl || "",
   };
 }
 
@@ -315,21 +318,44 @@ async function readDownloadError(error: unknown, fallback: string) {
   return apiMessage(error, fallback);
 }
 
+function saveDownload(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function cloudinaryFileUrl(file: ExternalFile) {
+  if (file.fileUrl) return file.fileUrl;
+  const ext = file.fileName.toLowerCase().match(/\.[a-z0-9]+$/)?.[0] || "";
+  if (!ext) return "";
+  return `https://res.cloudinary.com/dunw7w1ye/raw/upload/external-layers/${file.id}${ext}`;
+}
+
 export async function downloadExternalFile(id: string) {
   const file = snapshot.files.find((item) => item.id === id);
   if (!file) throw new Error("That file is no longer available to download.");
+  const storedUrl = cloudinaryFileUrl(file);
+  if (storedUrl) {
+    try {
+      const direct = await fetch(storedUrl);
+      if (direct.ok) {
+        saveDownload(await direct.blob(), file.fileName);
+        return;
+      }
+    } catch {
+      // The API download below still covers files that are only on the server.
+    }
+  }
   try {
     const response = await api.get(API_ROUTES.EXTERNAL_LAYER_FILE(id), { responseType: "blob", timeout: 60000 });
     const type = String(response.headers?.["content-type"] || response.data?.type || "");
     const name = /kml|xml/i.test(type) ? `${file.fileName.replace(/\.[^.]+$/, "")}.kml` : file.fileName;
-    const url = URL.createObjectURL(response.data);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = name;
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
+    saveDownload(response.data, name);
   } catch (error) {
     throw await readDownloadError(error, "Could not download that file.");
   }

@@ -70,11 +70,11 @@ body {
 
 @media (min-width: 720px) {
   body.external-data-open .leaflet-right {
-    right: 372px;
+    right: 360px;
   }
 
   body.external-data-open .map-locate-btn {
-    right: calc(372px + 16px);
+    right: calc(360px + 16px);
   }
 }
 

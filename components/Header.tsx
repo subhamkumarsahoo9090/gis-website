@@ -1,57 +1,95 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
 import { SupportPanel } from "./SupportPanel";
 import { authService } from "@/services/auth.service";
+import { useAuth } from "@/context/contextProvider";
+import { coverLocation, searchLocations, type LocationHit } from "@/utils/geocodeArea";
+import { showErrorToast } from "@/utils/toast";
 
 export function Header() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { setMapFocus } = useAuth();
   const [searchValue, setSearchValue] = useState("");
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
-  const [searchResults, setSearchResults] = useState<any[]>([]);
+  const [searchResults, setSearchResults] = useState<LocationHit[]>([]);
+  const [searching, setSearching] = useState(false);
   const [showSupport, setShowSupport] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
-
-  // Sample location data - you can replace with API call
-  const sampleLocations = [
-    { id: 1, name: "New Delhi", type: "City", lat: 28.6139, lng: 77.2090 },
-    { id: 2, name: "Mumbai", type: "City", lat: 19.0760, lng: 72.8777 },
-    { id: 3, name: "Bangalore", type: "City", lat: 12.9716, lng: 77.5946 },
-    { id: 4, name: "India Gate", type: "Landmark", lat: 28.6129, lng: 77.2295 },
-    { id: 5, name: "Gateway of India", type: "Landmark", lat: 18.9220, lng: 72.8347 },
-    { id: 6, name: "Taj Mahal", type: "Landmark", lat: 27.1751, lng: 78.0421 },
-    { id: 7, name: "Red Fort", type: "Landmark", lat: 28.6562, lng: 77.2410 },
-    { id: 8, name: "Qutub Minar", type: "Landmark", lat: 28.5245, lng: 77.1855 },
-    { id: 9, name: "Marine Drive", type: "Place", lat: 18.9432, lng: 72.8236 },
-    { id: 10, name: "Cubbon Park", type: "Park", lat: 12.9762, lng: 77.5929 },
-  ];
+  const skipLookup = useRef(false);
 
   useEffect(() => {
-    if (searchValue.trim().length > 0) {
-      const filtered = sampleLocations.filter(location =>
-        location.name.toLowerCase().includes(searchValue.toLowerCase())
-      );
-      setSearchResults(filtered);
-      setShowSearchDropdown(true);
-    } else {
+    const query = searchValue.trim();
+    if (skipLookup.current) {
+      skipLookup.current = false;
+      return;
+    }
+    if (query.length < 2) {
       setSearchResults([]);
       setShowSearchDropdown(false);
+      return;
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      try {
+        const places = await searchLocations(query);
+        if (cancelled) return;
+        setSearchResults(places);
+        setShowSearchDropdown(true);
+      } catch {
+        if (!cancelled) setSearchResults([]);
+      }
+    }, 350);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [searchValue]);
 
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault();
-    console.log("Searching for:", searchValue);
+  const pointTo = async (place: LocationHit) => {
+    skipLookup.current = true;
+    setSearchValue(place.name);
     setShowSearchDropdown(false);
-    // Add your search logic here
+    setSearching(true);
+    try {
+      const covered = await coverLocation(place);
+      setMapFocus({
+        id: `search:${covered.id}`,
+        label: covered.name,
+        bounds: covered.bounds,
+        geojson: covered.geojson ?? null,
+        showBoundary: true,
+        requestedAt: Date.now(),
+      });
+      if (pathname !== "/") router.push("/");
+    } catch {
+      showErrorToast("Couldn't open that area on the map.");
+    } finally {
+      setSearching(false);
+    }
   };
 
-  const handleLocationSelect = (location: any) => {
-    setSearchValue(location.name);
-    setShowSearchDropdown(false);
-    console.log("Selected location:", location);
-    // Add logic to center map on selected location
+  const handleSearch = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const query = searchValue.trim();
+    if (query.length < 2 || searching) return;
+    setSearching(true);
+    try {
+      const places = searchResults.length ? searchResults : await searchLocations(query);
+      if (!places.length) {
+        showErrorToast(`Couldn't find "${query}"`);
+        setShowSearchDropdown(false);
+        return;
+      }
+      pointTo(places[0]);
+    } catch {
+      showErrorToast("Location search is unavailable. Please try again.");
+    } finally {
+      setSearching(false);
+    }
   };
 
   const handleLogout = () => {
@@ -76,8 +114,7 @@ export function Header() {
   return (
     <>
       <header className="bg-[#534686] text-white px-4 h-12 shadow-md">
-        <div className="flex items-center justify-between h-full">
-          <div className="flex items-center space-x-3">
+        <div className="grid h-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
           <div className="flex items-center space-x-2">
             <div className="bg-white/20 p-1 rounded-[6px] backdrop-blur-sm">
               <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
@@ -86,85 +123,49 @@ export function Header() {
             </div>
             <h1 className="text-base font-bold tracking-tight leading-none">Survey Map</h1>
           </div>
-          
-          <form onSubmit={handleSearch} className="relative" style={{ marginLeft: 200 }}>
-            {/* <div className="flex items-center bg-white rounded-lg shadow-xl hover:shadow-2xl transition-shadow duration-300">
+
+          <form onSubmit={handleSearch} className="relative mx-auto w-full max-w-md">
+            <div className="flex h-8 items-center overflow-hidden rounded-[6px] bg-white shadow-sm">
               <input
                 type="text"
                 value={searchValue}
-                onChange={(e) => setSearchValue(e.target.value)}
-                onFocus={() => searchValue.trim().length > 0 && setShowSearchDropdown(true)}
-                placeholder="Search locations, landmarks..."
-                className="px-5 py-2.5 rounded-l-lg text-gray-900 w-96 focus:outline-none focus:ring-2 focus:ring-purple-400 placeholder:text-gray-400"
+                onChange={(event) => setSearchValue(event.target.value)}
+                onFocus={() => searchResults.length > 0 && setShowSearchDropdown(true)}
+                placeholder="Enter a location"
+                className="h-full min-w-0 flex-1 bg-transparent px-4 text-sm text-gray-900 outline-none placeholder:text-gray-400"
+                aria-label="Enter a location"
               />
               <button
                 type="submit"
-                className="px-3 py-2.5 bg-white hover:bg-indigo-50 transition-all duration-200 border-l border-gray-200 group"
+                disabled={searching}
+                className="grid h-8 w-9 shrink-0 place-items-center text-gray-500 hover:text-[#534686] disabled:opacity-50"
                 title="Search"
+                aria-label="Search location"
               >
-                <svg className="w-5 h-5 text-gray-600 group-hover:text-indigo-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
               </button>
-              <button
-                type="button"
-                className="px-3 py-2.5 bg-white hover:bg-red-50 transition-all duration-200 border-l border-gray-200 group"
-                title="Clear"
-                onClick={() => {
-                  setSearchValue("");
-                  setShowSearchDropdown(false);
-                }}
-              >
-                <svg className="w-5 h-5 text-gray-600 group-hover:text-red-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                className="px-3 py-2.5 bg-white hover:bg-purple-50 rounded-r-lg transition-all duration-200 border-l border-gray-200 group"
-                title="Location"
-              >
-                <svg className="w-5 h-5 text-indigo-600 group-hover:text-purple-600 group-hover:scale-110 transition-all" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z" />
-                </svg>
-              </button>
-            </div> */}
+            </div>
 
             {showSearchDropdown && searchResults.length > 0 && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-lg shadow-2xl border border-gray-200 max-h-96 overflow-y-auto z-[9999]">
-                {searchResults.map((location) => (
+              <div className="absolute left-0 right-0 top-full z-[9999] mt-1.5 max-h-72 overflow-y-auto rounded-[6px] border border-[#e6e8ee] bg-white shadow-xl">
+                {searchResults.map((place) => (
                   <button
-                    key={location.id}
+                    key={place.id}
                     type="button"
-                    onClick={() => handleLocationSelect(location)}
-                    className="w-full px-5 py-3 text-left hover:bg-purple-50 transition-colors flex items-center justify-between border-b border-gray-100 last:border-0"
+                    onClick={() => pointTo(place)}
+                    className="flex w-full items-center gap-2 border-b border-[#f1f2f4] px-3 py-2 text-left last:border-0 hover:bg-[#f6f7f9]"
                   >
-                    <div className="flex items-center space-x-3">
-                      <div className="bg-purple-100 p-2 rounded-lg">
-                        <svg className="w-5 h-5 text-purple-600" fill="currentColor" viewBox="0 0 24 24">
-                          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/>
-                        </svg>
-                      </div>
-                      <div>
-                        <div className="font-semibold text-gray-900">{location.name}</div>
-                        <div className="text-sm text-gray-500">{location.type}</div>
-                      </div>
-                    </div>
-                    <div className="text-xs text-gray-400 font-mono">
-                      {location.lat.toFixed(4)}, {location.lng.toFixed(4)}
-                    </div>
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium text-gray-900">{place.name}</span>
+                      {place.detail && <span className="block truncate text-[11px] text-gray-500">{place.detail}</span>}
+                    </span>
                   </button>
                 ))}
               </div>
             )}
-
-            {showSearchDropdown && searchResults.length === 0 && searchValue.trim().length > 0 && (
-              <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-lg shadow-2xl border border-gray-200 p-4 z-[9999] text-center text-gray-500">
-                No locations found for "{searchValue}"
-              </div>
-            )}
           </form>
-        </div>
         
         <div className="flex items-center space-x-3">
           {/* Customer Support Icon */}
