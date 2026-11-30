@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { GeoJSON, Marker, Rectangle, useMap } from "react-leaflet";
 import L from "leaflet";
 import { useAuth } from "@/context/contextProvider";
-import { loadView } from "@/lib/viewState";
+import { MAP_HOME } from "@/lib/viewState";
 
 const searchPin = L.divIcon({
   className: "search-pin",
@@ -21,10 +21,15 @@ const BOUNDARY_STYLE = {
   fillOpacity: 0.06,
 };
 
+function flyHome(map: L.Map) {
+  map.flyTo([MAP_HOME.lat, MAP_HOME.lng], MAP_HOME.zoom, { animate: true, duration: 0.6 });
+}
+
 export function AreaFocusLayer() {
   const map = useMap();
-  const { mapFocus } = useAuth();
+  const { mapFocus, mapHome } = useAuth();
   const searchWasOpen = useRef(false);
+  const seenHome = useRef(mapHome);
 
   // Keep Leaflet's cached size in sync with the container (sidebar toggle, route change).
   useEffect(() => {
@@ -51,10 +56,6 @@ export function AreaFocusLayer() {
       map.invalidateSize({ pan: false });
       if (returnFromSearch && !mapFocus) {
         searchWasOpen.current = false;
-        const saved = loadView().map;
-        if (saved && Number.isFinite(saved.lat) && Number.isFinite(saved.lng) && Number.isFinite(saved.zoom)) {
-          map.flyTo([saved.lat, saved.lng], saved.zoom, { animate: true, duration: 0.6 });
-        }
         return;
       }
       if (!mapFocus) return;
@@ -83,6 +84,21 @@ export function AreaFocusLayer() {
       window.clearTimeout(timer);
     };
   }, [map, mapFocus]);
+
+  useEffect(() => {
+    if (mapHome === seenHome.current) return;
+    seenHome.current = mapHome;
+    let frame = 0;
+    const place = () => {
+      const container = map.getContainer();
+      if (container.clientWidth < 80 || container.clientHeight < 80) return;
+      flyHome(map);
+    };
+    map.whenReady(() => {
+      frame = requestAnimationFrame(place);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [map, mapHome]);
 
   if (!mapFocus) return null;
 

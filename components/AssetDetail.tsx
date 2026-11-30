@@ -58,6 +58,7 @@ export function describeAsset(kind: string, item: any): AssetView {
           ["Height", text(item.height, " m")],
           ["Roadside", text(item.roadside)],
           ["Road offset", text(item.roadoffset, " m")],
+          ["Accuracy", fullDecimal(item.accuracy, "m") || "N/A"],
         ],
         cards: [
           ["Height", text(item.height, " m")],
@@ -79,6 +80,7 @@ export function describeAsset(kind: string, item: any): AssetView {
           ["From", text(item.startPole?.name)],
           ["To", text(item.endPole?.name)],
           ["Length", text(item.trenchLength, " m")],
+          ["Accuracy", fullDecimal(item.accuracy ?? item.startPole?.accuracy, "m") || "N/A"],
         ],
         cards: [
           ["Span Name", text(item.spanName)],
@@ -117,6 +119,7 @@ export function describeAsset(kind: string, item: any): AssetView {
           ["Depth", text(item.depth, " m")],
           ["Roadside", text(item.roadside)],
           ["Road offset", text(item.roadoffset, " m")],
+          ["Accuracy", fullDecimal(item.accuracy, "m") || "N/A"],
         ],
         cards: [
           ["Depth", text(item.depth, " m")],
@@ -156,6 +159,7 @@ export function describeAsset(kind: string, item: any): AssetView {
           ["Indicator No", text(item.indicatorNumber)],
           ["Indicator Type", text(item.indicatorType)],
           ["Splitter Type", text(item.splitterType)],
+          ["Accuracy", fullDecimal(item.accuracy, "m") || "N/A"],
         ] as Array<[string, string]>).filter(([, value]) => value !== "—"),
         cards: ([
           ["Type", text(item.pointType)],

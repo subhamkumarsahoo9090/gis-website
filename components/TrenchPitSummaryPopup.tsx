@@ -1,6 +1,6 @@
 import { MapPopupCard } from "./MapPopupCard";
 import { formatWhen } from "@/utils/formatDate";
-import { latText, lngText } from "@/lib/coord";
+import { accuracyText, latText, lngText } from "@/lib/coord";
 
 interface TrenchPitSummaryPopupProps {
   pit: any;
@@ -14,7 +14,7 @@ const TrenchPitSummaryPopup = ({ pit, onMoreClick }: TrenchPitSummaryPopupProps)
     ["Depth", `${pit.depth || 0}m`],
     ["Road offset", `${pit.roadoffset || 0}m`],
     ["Roadside", pit.roadside || "N/A"],
-    ["Chainage", String(pit.chainageNumber || "N/A")],
+    ["Accuracy", accuracyText(pit.accuracy)],
     ["Updated", formatWhen(pit?.createdAt || Date.now())],
   ];
 

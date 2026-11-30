@@ -4,7 +4,7 @@ import { OFC } from "@/types/ofc";
 import { downloadData, type DownloadFormat } from '../utils/downloadUtils';
 import { blockCodeText } from "@/lib/refId";
 import { formatWhen } from "@/utils/formatDate";
-import { latText, lngText } from "@/lib/coord";
+import { accuracyText, latText, lngText } from "@/lib/coord";
 
 interface OFCSummaryPopupProps {
   ofc: OFC;
@@ -163,6 +163,7 @@ const OFCSummaryPopup = ({ ofc, onMoreClick, pointStatus }: OFCSummaryPopupProps
 
   const rows: Array<[string, string]> = [
     ["Length", `${ofc.lengthOfOfcUsed || 0}m`],
+    ["Accuracy", accuracyText(ofc.accuracy, pointStatus === "end" ? ofc.endManholePit?.accuracy : ofc.startManholePit?.accuracy)],
     ["Start reading", String(ofc.startReading || 0)],
     ["End reading", String(ofc.endReading || 0)],
     ["Type", ofc.typeOfOFC || "N/A"],

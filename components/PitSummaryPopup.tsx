@@ -2,7 +2,7 @@ import { MapPopupCard } from "./MapPopupCard";
 import { useState } from 'react';
 import { downloadData as downloadUtil } from '@/utils/downloadUtils';
 import { formatWhen } from '@/utils/formatDate';
-import { coordPair } from '@/lib/coord';
+import { accuracyText, coordPair } from '@/lib/coord';
 
 interface PitSummaryPopupProps {
   pit: any;
@@ -172,7 +172,7 @@ export function PitSummaryPopup({ pit, onMoreClick, caption }: PitSummaryPopupPr
     ["Coordinates", coordPair(pit)],
     ["Depth", `${pit.depth || 0}m`],
     ["Offset", `${pit.roadoffset || 0}m`],
-    ["Chainage", String(pit.chainageNumber || "N/A")],
+    ["Accuracy", accuracyText(pit.accuracy)],
     ["Man Hole", pit.isManHole ? "Yes" : "No"],
     ["Coupler", pit.isCoupler ? "Yes" : "No"],
   ];

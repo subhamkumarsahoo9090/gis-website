@@ -1033,13 +1033,13 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
             </form>
           ) : (
             <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
                 <SummaryItem label="Region" value={selectedRegion?.name || "All"} />
                 <SummaryItem label="City" value={selectedCity?.name || "All"} />
                 <SummaryItem label="Parent User" value={catalog?.parentName || "—"} />
                 <SummaryItem label="User" value={selectedUser?.name || "All"} />
                 <SummaryItem label="Entity Type" value={entityType === "all" ? "All" : entityType} />
-                <SummaryItem label="Duration" value={`${durationLabel} · ${basedOn === "created" ? "Created_On" : "Updated_On"}`} />
+                <SummaryItem label="Duration" value={durationLabel} />
                 <SummaryItem label="From" value={formatDay(range.from)} />
                 <SummaryItem label="To" value={formatDay(range.to)} />
                 <SummaryItem label="Records" value={String(visible.length)} />
@@ -1083,8 +1083,8 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
                 </p>
               ) : (
                 <div className="overflow-hidden rounded-[6px] border border-[#e6e8ee]">
-                  <table className="w-full text-[12px]">
-                    <thead className="bg-[#f6f7f9] text-gray-500">
+                  <table className="w-full text-[12px] text-black">
+                    <thead className="bg-[#f6f7f9] text-black">
                       <tr>
                         {["Type", "Name", "Region", "City", "User", "Created On", "Details"].map((heading) => (
                           <th key={heading} className="px-2 py-2 text-left font-medium">
@@ -1097,12 +1097,12 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
                       {pageRows.map((row, index) => (
                         <tr key={`${row.entityType}-${row.name}-${index}`} className="border-t border-gray-100">
                           <td className="whitespace-nowrap px-2 py-2">{row.entityType}</td>
-                          <td className="max-w-[140px] truncate px-2 py-2 font-medium text-gray-800" title={row.name}>{row.name}</td>
+                          <td className="max-w-[140px] truncate px-2 py-2 font-medium" title={row.name}>{row.name}</td>
                           <td className="whitespace-nowrap px-2 py-2">{row.region || "—"}</td>
                           <td className="whitespace-nowrap px-2 py-2">{row.city || "—"}</td>
                           <td className="whitespace-nowrap px-2 py-2">{row.user}</td>
                           <td className="whitespace-nowrap px-2 py-2">{formatWhen(basedOn === "created" ? row.createdAt : row.updatedAt)}</td>
-                          <td className="max-w-[180px] truncate px-2 py-2 text-gray-600" title={row.details || ""}>{row.details || "—"}</td>
+                          <td className="max-w-[180px] truncate px-2 py-2" title={row.details || ""}>{row.details || "—"}</td>
                         </tr>
                       ))}
                     </tbody>

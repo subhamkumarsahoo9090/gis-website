@@ -8,6 +8,7 @@ export interface Pit {
   longitude: number;
   blockcode: string;
   chainageNumber: number;
+  accuracy?: number | string;
   images: string[];
   videos: string[];
   createdBy: string;
@@ -32,6 +33,7 @@ export interface OFC {
   updatedAt?: string;
   readingUsed?: number;
   lengthOfOfcUsed?: number;
+  accuracy?: number | string;
   lengthRemaining?: number;
   status?: string;
   depthOfInstallation?: number;

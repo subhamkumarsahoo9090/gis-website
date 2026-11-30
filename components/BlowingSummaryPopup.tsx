@@ -2,7 +2,7 @@ import { MapPopupCard } from "./MapPopupCard";
 import { useState } from 'react';
 import { downloadData as downloadUtil } from '@/utils/downloadUtils';
 import { formatWhen } from '@/utils/formatDate';
-import { coordPair } from '@/lib/coord';
+import { accuracyText, coordPair } from '@/lib/coord';
 
 interface BlowingSummaryPopupProps {
   blowingManhole: any;
@@ -171,7 +171,7 @@ export function BlowingSummaryPopup({ blowingManhole, onMoreClick }: BlowingSumm
     ["Coordinates", coordPair(blowingManhole, "N/A")],
     ["Depth", `${blowingManhole.depth || 0}m`],
     ["Offset", `${blowingManhole.roadoffset || 0}m`],
-    ["Chainage", String(blowingManhole.chainageNumber || "N/A")],
+    ["Accuracy", accuracyText(blowingManhole.accuracy)],
     ["Centre line", `${blowingManhole.centreLineDistance || 0}m`],
     ["Size", blowingManhole.sizeOfManhole || "N/A"],
     ["Type", blowingManhole.typeOfManhole || "N/A"],

@@ -8,7 +8,7 @@ import L from "leaflet";
 import { CoordinateDisplay } from "./CoordinateDisplay";
 import { Toolbar } from "./Toolbar";
 import { useAuth } from "@/context/contextProvider";
-import { loadView, saveView } from "@/lib/viewState";
+import { loadView, MAP_HOME, saveView } from "@/lib/viewState";
 import { PitSummaryPopup } from "./PitSummaryPopup";
 import { StackedPitsPopup } from "./StackedPitsPopup";
 import { RackSummaryPopup } from "./RackSummaryPopup";
@@ -287,15 +287,15 @@ function MapCamera() {
   );
 }
 
-const DEFAULT_CENTER: [number, number] = [28.5899, 77.3121];
-const DEFAULT_ZOOM = 12;
+const DEFAULT_CENTER: [number, number] = [MAP_HOME.lat, MAP_HOME.lng];
+const DEFAULT_ZOOM = MAP_HOME.zoom;
 
 interface MapViewProps {
   pitData: any[];
 }
 
 export default function MapView({ pitData, manholeData, ofcData, trenchData, couplerData, pitCoordinate, blowingManholes, rackData = [], poleData = [], spanData = [], fdpaData = [], networkAssets = [], landbaseData = [] }: { pitData: any[]; manholeData: any[]; ofcData: any[]; trenchData: any[]; couplerData: any[]; pitCoordinate: any[]; blowingManholes: any[]; rackData?: Rack[]; poleData?: any[]; spanData?: any[]; fdpaData?: any[]; networkAssets?: any[]; landbaseData?: any[] }) {
-  const { layers, mapFocus, setMapFocus, landbaseVisible } = useAuth();
+  const { layers, mapFocus, showMapHome, landbaseVisible } = useAuth();
   const iconUrls = useMapIcons();
   const markerIcons = useMemo(() => {
     const pick = (key: string, fallback: L.DivIcon) => (iconUrls[key] ? backendIcon(iconUrls[key]) : fallback);
@@ -566,7 +566,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
           <span className="text-[12px] font-semibold text-gray-900 max-w-[220px] truncate">{mapFocus.label}</span>
           <button
             type="button"
-            onClick={() => setMapFocus(null)}
+            onClick={() => showMapHome()}
             className="w-6 h-6 flex items-center justify-center rounded-[6px] text-gray-400 hover:text-gray-700 hover:bg-gray-100"
             aria-label="Clear area focus"
             title="Clear"

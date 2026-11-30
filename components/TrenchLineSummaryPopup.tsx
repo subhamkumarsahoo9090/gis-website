@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { downloadData, type DownloadFormat } from '../utils/trenchDownloadUtils';
 import { blockCodeText } from "@/lib/refId";
 import { formatWhen } from "@/utils/formatDate";
-import { latText, lngText } from "@/lib/coord";
+import { accuracyText, latText, lngText } from "@/lib/coord";
 
 interface TrenchLineSummaryPopupProps {
   trench: any;
@@ -229,6 +229,7 @@ const TrenchLineSummaryPopup = ({ trench, onMoreClick }: TrenchLineSummaryPopupP
     ["Height", `${trench.trenchHeight || 0}m`],
     ["Width", `${trench.trenchWidth || 0}m`],
     ["Length", `${trench.trenchLength || 0}m`],
+    ["Accuracy", accuracyText(trench.accuracy, trench.startPit?.accuracy)],
     ["Ducts", String(trench.numberOfDucts || 0)],
     ["Strata", trench.strataType || "N/A"],
     ["Type", trench.trenchType || "N/A"],

@@ -7,18 +7,15 @@ import NetworkLibrarySidebar from "./NetworkLibrarySidebar";
 import { ExternalDataPanel } from "./ExternalDataPanel";
 import { setExternalPanelOpen, useExternalData } from "@/lib/externalData";
 import {
-  Eye,
   MapPin,
   Navigation,
   Layers,
   Ruler,
   Download,
   Share2,
-  Link as LinkIcon,
   Settings,
   Printer,
   History,
-  BarChart3,
   Table as TableIcon,
   UploadCloud,
   Box,
@@ -28,25 +25,14 @@ import {
   HelpCircle,
   Menu,
   LucideIcon,
-  Wrench,
-  ClipboardMinus,
-  Merge,
-  PanelsLeftBottom,
-  Redo,
-  TextSearch,
-  Network,
   NotepadText,
   SquareKanban,
   Lightbulb,
   Info,
   CalendarRange
 } from "lucide-react";
-import { PiNotebookDuotone, PiPolygonDuotone } from "react-icons/pi";
-import FloatingPopup from "./MinimizePopupScreen";
-import FiberCutTracing from "./FiberCutTracing";
-import SurveyReport from "./SurveyReport";
+import { PiNotebookDuotone } from "react-icons/pi";
 import RowReportPopup from "./RowReportPopup";
-import { RiStickyNoteAddLine } from "react-icons/ri";
 import {  FaRoute } from "react-icons/fa6";
 import { TbBuildingSkyscraper, TbRainbow } from "react-icons/tb";
 import { TiExportOutline } from "react-icons/ti";
@@ -248,69 +234,12 @@ interface ToolbarProps {
 }
 
 export function Toolbar({ onToggleSidebar }: ToolbarProps) {
-  const [showPopup, setShowPopup] = useState(false);
-  const [survayshow, setsurvayshow] = useState(false);
   const [showRowReport, setShowRowReport] = useState(false);
   const [showNELibrary, setShowNELibrary] = useState(false);
   const { panelOpen } = useExternalData();
   const [bufferRadius, setBufferRadius] = useState(50);
 
   const iconData: IconDataItem[] = [
-    {
-      id: "streetview",
-      title: "View Modes",
-      icon: (
-        <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-          <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 110-5 2.5 2.5 0 010 5z" />
-        </svg>
-      ),
-      subActions: [
-        { icon: ClipboardMinus, label: "Geo targeted image report" },
-        { icon: Eye, label: "Show All targeted Image On Map", color: "purple" },
-      ]
-    },
-    {
-      id: "table",
-      title: "Miscellaneous Tools",
-      icon: <Wrench size={20} />, 
-      subActions: [
-                { icon:Merge, label: "Merge Tool" },
-                { icon: PanelsLeftBottom , label: "Layout", color: "purple" },
-                { icon: Redo , label: "Entry Along The Direction", color: "purple" },
-      ]
-    },
-    {
-      id: "trecing",
-      title: "Fiber Cut Tracing",
-      icon: <TextSearch size={20} onClick={() => setShowPopup(e => !e)} />, 
-      subActions: []
-    },
-    {
-      id: "reports",
-      title: "Survey Reports",
-      icon: <svg onClick={() => setsurvayshow(e => !e)} className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-          </svg>,
-      subActions: []
-    },
-    {
-      id: "network",
-      title: "Network Ticket",
-      icon: <Network size={20} />, 
-      subActions: [
-        { icon: BarChart3, label: "Ticket Dashboard" },
-        { icon: () => <RiStickyNoteAddLine size={18} />, label: "Add Network Ticket", color: "purple" },
-        { icon: () => <PiPolygonDuotone size={18} />, label: "Draw Ticket Area", color: "purple" },
-      ]
-    },
-{
-      id: "link",
-      title: "Fiber Link",
-      icon: <LinkIcon size={20} />, 
-      subActions: []
-    },
-
-
     {
       id: "Tracker",
       title: "Location Tracker",
@@ -428,22 +357,6 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
           ))}
         </div>
       </div>
-
-      <FloatingPopup 
-        title="Fiber Cut Tracing" 
-        isOpen={showPopup}
-        onClose={() => setShowPopup(false)}
-      >
-        <FiberCutTracing/>
-      </FloatingPopup>
-
-      <FloatingPopup 
-        title="Survay Reports" 
-        isOpen={survayshow}
-        onClose={() => setsurvayshow(false)}
-      >
-        <SurveyReport/>
-      </FloatingPopup>
 
       <ExternalDataPanel open={panelOpen} onClose={() => setExternalPanelOpen(false)} />
 

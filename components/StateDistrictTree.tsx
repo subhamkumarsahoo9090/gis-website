@@ -120,7 +120,7 @@ const StateDistrictTree = () => {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState<Record<string, AreaAction | undefined>>({});
-  const { mapFocus, setMapFocus } = useAuth();
+  const { mapFocus, setMapFocus, showMapHome } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const restored = useRef(false);
@@ -215,6 +215,7 @@ const StateDistrictTree = () => {
     Object.values(children).flat().find((n) => n.id === id);
 
   const toggleSelect = (node: TreeNode) => {
+    let emptied = false;
     setSelected((prev) => {
       const next = new Set(prev);
       const shouldSelect = !prev.has(node.id);
@@ -228,8 +229,10 @@ const StateDistrictTree = () => {
           parentId = findNode(parentId)?.parentId ?? null;
         }
       }
+      emptied = next.size === 0;
       return next;
     });
+    if (emptied && !mapFocus?.ephemeral) showMapHome();
   };
 
   const namePath = (node: TreeNode) => {

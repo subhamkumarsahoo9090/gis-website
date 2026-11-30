@@ -6,12 +6,13 @@ import { SupportPanel } from "./SupportPanel";
 import { authService } from "@/services/auth.service";
 import { useAuth } from "@/context/contextProvider";
 import { searchLocations, type LocationHit } from "@/utils/geocodeArea";
+import { loadView } from "@/lib/viewState";
 import { showErrorToast } from "@/utils/toast";
 
 export function Header() {
   const router = useRouter();
   const pathname = usePathname();
-  const { mapFocus, setMapFocus } = useAuth();
+  const { setMapFocus, showMapHome } = useAuth();
   const [searchValue, setSearchValue] = useState("");
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
@@ -90,7 +91,21 @@ export function Header() {
     setSearchValue("");
     setSearchResults([]);
     setShowSearchDropdown(false);
-    if (mapFocus?.ephemeral) setMapFocus(null);
+    const saved = loadView();
+    const filter = saved.mapFocus;
+    const hasFilter = (saved.treeSelected?.length ?? 0) > 0 && filter && !String(filter.id).startsWith("search:");
+    if (hasFilter) {
+      setMapFocus({
+        id: filter.id,
+        label: filter.label,
+        bounds: filter.bounds,
+        geojson: filter.geojson ?? null,
+        showBoundary: filter.showBoundary,
+        requestedAt: Date.now(),
+      });
+      return;
+    }
+    showMapHome();
   };
 
   const handleSearch = async (event: React.FormEvent) => {

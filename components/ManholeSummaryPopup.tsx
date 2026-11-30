@@ -2,7 +2,7 @@ import { MapPopupCard } from "./MapPopupCard";
 import { useState } from 'react';
 import { downloadManholeData, type DownloadFormat } from '../utils/downloadUtils';
 import { formatWhen } from '@/utils/formatDate';
-import { coordPair } from '@/lib/coord';
+import { accuracyText, coordPair } from '@/lib/coord';
 
 interface ManholeSummaryPopupProps {
   manhole: any;
@@ -30,6 +30,7 @@ const handleDownload = async (format: DownloadFormat) => {
   const rows: Array<[string, string]> = [
     ["Coordinates", coordPair(pit, "N/A")],
     ["Depth", `${manhole?.depth || 0}m`],
+    ["Accuracy", accuracyText(manhole?.accuracy, pit?.accuracy)],
     ["Roadside", manhole?.roadside || "N/A"],
     ["Center dist.", `${manhole?.centreLineDistance || 0}m`],
     ["Type of pit", manhole?.typeOfPit || "N/A"],

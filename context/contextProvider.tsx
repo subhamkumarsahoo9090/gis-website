@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useRef, useState, ReactNode, Dispatch, SetStateAction } from "react";
-import { isSavedMapFocus, loadView, saveView } from "@/lib/viewState";
+import { isSavedMapFocus, loadView, saveMapHome, saveView } from "@/lib/viewState";
 
 export interface MapFocus {
   id: string;
@@ -21,6 +21,8 @@ export interface MapFocus {
 interface AppContextType {
   mapFocus: MapFocus | null;
   setMapFocus: Dispatch<SetStateAction<MapFocus | null>>;
+  mapHome: number;
+  showMapHome: () => void;
   layers: {
     PIT: boolean;
     Manhole: boolean;
@@ -101,6 +103,7 @@ export const AppContextProvider = ({ children }: { children: ReactNode }) => {
   const [pitCoordinateUpdateFlag, setPitCoordinateUpdateFlag ] = useState(false);
   const [blowingManholesUpdateFlag, setBlowingManholesUpdateFlag] = useState(false);
   const [mapFocus, setMapFocus] = useState<MapFocus | null>(null);
+  const [mapHome, setMapHome] = useState(0);
   const [landbaseVisible, setLandbaseVisible] = useState<Record<string, boolean>>({});
   const [viewReady, setViewReady] = useState(false);
 
@@ -154,6 +157,12 @@ export const AppContextProvider = ({ children }: { children: ReactNode }) => {
     });
   }, [viewReady, layers, landbaseVisible, mapFocus]);
 
+  const showMapHome = () => {
+    saveMapHome();
+    setMapFocus(null);
+    setMapHome((n) => n + 1);
+  };
+
   const toggleLayer = (layerName: string, checked: boolean) => {
     setLayers(prev => ({
       ...prev,
@@ -165,6 +174,8 @@ export const AppContextProvider = ({ children }: { children: ReactNode }) => {
     <AppContext.Provider value={{
       mapFocus,
       setMapFocus,
+      mapHome,
+      showMapHome,
       layers,
       toggleLayer,
       pitUpdateFlag,

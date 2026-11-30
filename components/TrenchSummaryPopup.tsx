@@ -1,5 +1,6 @@
 import { MapPopupCard } from "./MapPopupCard";
 import { formatWhen } from "@/utils/formatDate";
+import { accuracyText } from "@/lib/coord";
 
 interface TrenchSummaryPopupProps {
   trench: any;
@@ -10,6 +11,7 @@ interface TrenchSummaryPopupProps {
 const TrenchSummaryPopup = ({ trench, onMoreClick, pitType }: TrenchSummaryPopupProps) => {
   const rows: Array<[string, string]> = [
     ["Length", `${trench.trenchLength || 0}m`],
+    ["Accuracy", accuracyText(trench.accuracy, trench.startPit?.accuracy)],
     ["Width", `${trench.trenchWidth || 0}m`],
     ["Height", `${trench.trenchHeight || 0}m`],
     ["Type", trench.trenchType || "N/A"],

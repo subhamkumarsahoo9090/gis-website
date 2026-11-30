@@ -1,3 +1,12 @@
+/** First stored accuracy, with every decimal kept. */
+export function accuracyText(...values: unknown[]): string {
+  for (const value of values) {
+    const text = fullDecimal(value, "m");
+    if (text) return text;
+  }
+  return "N/A";
+}
+
 /** Stored decimal plus an optional unit, with every digit kept. */
 export function fullDecimal(value: unknown, unit = ""): string {
   const text = exactDecimal(value);

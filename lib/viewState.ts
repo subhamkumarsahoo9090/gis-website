@@ -1,5 +1,16 @@
 const KEY = "gis.view";
 
+/** Opening view when nothing is filtered: Delhi in the upper half, Lucknow and Jaipur in frame. */
+export const MAP_HOME = { lat: 27.95, lng: 78.35, zoom: 8 };
+
+export function saveMapHome() {
+  const current = loadView().map;
+  saveView({
+    mapFocus: null,
+    map: { lat: MAP_HOME.lat, lng: MAP_HOME.lng, zoom: MAP_HOME.zoom, layer: current?.layer },
+  });
+}
+
 export type SavedPopup = { kind: string; id: string };
 
 export type SavedMapFocus = {
