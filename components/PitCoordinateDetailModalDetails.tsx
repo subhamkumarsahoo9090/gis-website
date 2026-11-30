@@ -5,7 +5,7 @@ import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
 import { SectionTitle, SpecCards, UploadDropzone } from "./DetailBits";
 import { collectMedia } from "@/lib/media";
-import { coordPair, latText, lngText } from "@/lib/coord";
+import { coordPair, fullDecimal, latText, lngText } from "@/lib/coord";
 
 interface PitCoordinateDetailModalDetailsProps {
   pitCoordinate: any;
@@ -51,7 +51,7 @@ export function PitCoordinateDetailModalDetails({
     { label: "Roadside", value: pitCoordinate.roadside || "N/A" },
     {
       label: "Accuracy",
-      value: pitCoordinate.accuracy != null && pitCoordinate.accuracy !== "" ? `${pitCoordinate.accuracy}m` : "N/A",
+      value: fullDecimal(pitCoordinate.accuracy, "m") || "N/A",
     },
   ];
 
@@ -63,7 +63,7 @@ export function PitCoordinateDetailModalDetails({
         <SectionTitle title="Location Details" />
         <div className="rounded-[6px] border border-[#e6e8ee] bg-gradient-to-r from-[#f5f3ff] to-[#f0f9ff] px-3 py-2.5">
           <div className="flex items-center gap-3">
-            <div className="flex-1 min-w-0 truncate font-mono text-sm text-gray-800">
+            <div className="flex-1 min-w-0 break-all font-mono text-[12px] leading-snug text-gray-800">
               <span className="text-gray-500">Lat</span> {latText(pitCoordinate)}
               <span className="text-gray-500 ml-3">Long</span> {lngText(pitCoordinate)}
             </div>

@@ -50,7 +50,7 @@ export function MapPopupCard({ title, tag, caption, captionTone, rows, onView, d
         {rows.map(([label, value]) => (
           <div key={label} className="flex items-center justify-between gap-3 px-2.5 py-1.5 border-b border-[#eef0f3] last:border-0">
             <span className="text-[11px] text-gray-500 shrink-0">{label}</span>
-            <span className={`text-xs font-medium text-gray-900 text-right min-w-0 ${label === "Coordinates" ? "break-all" : "truncate"}`}>
+            <span className={`text-xs font-medium text-gray-900 text-right min-w-0 ${/^(coordinates|accuracy|lat|long|latitude|longitude)$/i.test(label) ? "break-all" : "truncate"}`}>
               {value}
             </span>
           </div>

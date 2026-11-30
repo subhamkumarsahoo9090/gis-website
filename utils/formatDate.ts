@@ -5,9 +5,10 @@ const WHEN: Intl.DateTimeFormatOptions = {
   hour: "numeric",
   minute: "2-digit",
   hour12: true,
+  timeZone: "UTC",
 };
 
-/** 28 Nov 2026, 12:23 pm — the one date format used across the app. */
+/** The API already stores India time on the timestamp, so show that clock as-is. */
 export function formatWhen(value: unknown): string {
   if (value == null || value === "") return "—";
   const date = value instanceof Date ? value : new Date(value as string | number);

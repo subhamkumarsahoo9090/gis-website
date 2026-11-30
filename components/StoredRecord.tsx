@@ -133,6 +133,11 @@ function rowsFrom(record: Record<string, unknown>, prefix = ""): { label: string
       continue;
     }
 
+    if (key === "accuracy" || key === "gpsAccuracy" || key === "locationAccuracy") {
+      rows.push({ label, value: exactDecimal(value) || "—" });
+      continue;
+    }
+
     if (MEDIA_KEYS.has(key)) {
       if (Array.isArray(value)) {
         rows.push({ label, value: value.length ? `${value.length} file${value.length === 1 ? "" : "s"}` : "—" });

@@ -1,3 +1,11 @@
+/** Stored decimal plus an optional unit, with every digit kept. */
+export function fullDecimal(value: unknown, unit = ""): string {
+  const text = exactDecimal(value);
+  if (!text) return "";
+  const suffix = unit.trim();
+  return suffix ? `${text} ${suffix}` : text;
+}
+
 /** Mongo Decimal128, a decimal string, or a number — the stored text, never rounded. */
 export function exactDecimal(value: unknown): string {
   if (value == null || value === "") return "";

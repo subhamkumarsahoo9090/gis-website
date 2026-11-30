@@ -7,7 +7,7 @@ import { StoredRecord } from "./StoredRecord";
 import { SpecCards } from "./DetailBits";
 import { MapPopupCard } from "./MapPopupCard";
 import { collectMedia } from "@/lib/media";
-import { coordPair, latText, lngText, markerPosition } from "@/lib/coord";
+import { coordPair, fullDecimal, latText, lngText, markerPosition } from "@/lib/coord";
 
 export interface AssetView {
   title: string;
@@ -63,7 +63,7 @@ export function describeAsset(kind: string, item: any): AssetView {
           ["Height", text(item.height, " m")],
           ["Road Offset", text(item.roadoffset, " m")],
           ["Roadside", text(item.roadside)],
-          ["Accuracy", text(item.accuracy, " m")],
+          ["Accuracy", fullDecimal(item.accuracy, "m") || "—"],
         ],
         exclude: ["name", "height", "roadside", "roadoffset", "accuracy", "latitude", "longitude"],
       };
@@ -122,7 +122,7 @@ export function describeAsset(kind: string, item: any): AssetView {
           ["Depth", text(item.depth, " m")],
           ["Road Offset", text(item.roadoffset, " m")],
           ["Roadside", text(item.roadside)],
-          ["Accuracy", text(item.accuracy, " m")],
+          ["Accuracy", fullDecimal(item.accuracy, "m") || "—"],
         ],
         exclude: ["name", "depth", "roadside", "roadoffset", "accuracy", "latitude", "longitude"],
       };
@@ -135,13 +135,13 @@ export function describeAsset(kind: string, item: any): AssetView {
         rows: [
           ["Layer", text(item.layerName)],
           ["Classification", text(item.classification)],
-          ["Accuracy", text(item.accuracy, " m")],
+          ["Accuracy", fullDecimal(item.accuracy, "m") || "—"],
         ],
         cards: [
           ["Layer", text(item.layerName)],
           ["Classification", text(item.classification)],
           ["Category", text(item.category)],
-          ["Accuracy", text(item.accuracy, " m")],
+          ["Accuracy", fullDecimal(item.accuracy, "m") || "—"],
         ],
         exclude: ["name", "layerName", "classification", "category", "subCategory", "accuracy", "latitude", "longitude", "geometryType"],
       };
@@ -162,7 +162,7 @@ export function describeAsset(kind: string, item: any): AssetView {
           ["Indicator No", text(item.indicatorNumber)],
           ["Indicator Type", text(item.indicatorType)],
           ["Splitter Type", text(item.splitterType)],
-          ["Accuracy", text(item.accuracy, " m")],
+          ["Accuracy", fullDecimal(item.accuracy, "m") || "—"],
         ] as Array<[string, string]>).filter(([, value]) => value !== "—"),
         exclude: ["assetType", "pointType", "name", "indicatorNumber", "indicatorType", "splitterType", "accuracy", "latitude", "longitude"],
       };
@@ -253,7 +253,7 @@ export function AssetDetailDrawer({ view, onClose }: { view: AssetView; onClose:
 
           {hasCoords && (
             <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-[6px] border border-[#e6e8ee] bg-[#f7f6fe]">
-              <span className="text-sm font-mono text-gray-800 break-all">
+              <span className="min-w-0 break-all font-mono text-[12px] leading-snug text-gray-800">
                 <span className="text-gray-400">Lat</span> {latText(view)}{" "}
                 <span className="text-gray-400 ml-2">Long</span> {lngText(view)}
               </span>

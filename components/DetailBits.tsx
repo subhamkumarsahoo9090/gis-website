@@ -16,26 +16,59 @@ export function SectionTitle({ title }: { title: string }) {
   );
 }
 
+const FULL_DECIMAL = /^(accuracy|lat|long|latitude|longitude)$/i;
+
+/** Other measurements stay short. Accuracy, lat, and long keep every stored digit. */
+function tidyValue(label: string, value: string) {
+  if (FULL_DECIMAL.test(label.trim())) return value;
+  return value.replace(/(-?\d+\.\d{3,})(\s*[a-zA-Z%]*)/g, (_, num: string, unit: string) => {
+    const n = Number(num);
+    if (!Number.isFinite(n)) return `${num}${unit}`;
+    const rounded = n.toFixed(2);
+    const suffix = unit.trim();
+    return suffix ? `${rounded} ${suffix}` : rounded;
+  });
+}
+
+/** Short values stay readable. Longer ones step down so the whole string still fits. */
+function valueSize(shown: string) {
+  const len = shown.length;
+  if (len <= 8) return "text-[15px]";
+  if (len <= 12) return "text-sm";
+  if (len <= 18) return "text-[13px]";
+  return "text-xs";
+}
+
 export function SpecCards({ items }: { items: Array<{ label: string; value: string }> }) {
+  const cols = Math.min(Math.max(items.length, 1), 5);
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
       {items.map((item, index) => {
         const highlight = item.label === "Accuracy";
+        const precise = FULL_DECIMAL.test(item.label.trim());
+        const shown = tidyValue(item.label, item.value);
         return (
           <div
             key={item.label}
             className={
               highlight
-                ? "relative min-w-0 overflow-hidden rounded-[6px] border border-[#6B5FCF] bg-[#f5f3ff] px-2.5 py-2.5 shadow-sm ring-2 ring-[#6B5FCF]/25"
-                : "relative min-w-0 overflow-hidden rounded-[6px] border border-[#e6e8ee] bg-white px-2.5 py-2.5"
+                ? "relative min-w-0 overflow-hidden rounded-[6px] border border-[#6B5FCF] bg-[#f5f3ff] px-2 py-2 shadow-sm ring-1 ring-[#6B5FCF]/20"
+                : "relative min-w-0 overflow-hidden rounded-[6px] border border-[#e6e8ee] bg-white px-2 py-2"
             }
           >
             <span className={`absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r ${highlight ? "from-[#6B5FCF] to-indigo-400" : ACCENTS[index % ACCENTS.length].bar}`} />
-            <p className={highlight ? "text-[11px] font-bold uppercase tracking-wide text-[#6B5FCF] truncate" : "text-[11px] text-gray-500 truncate"}>
+            <p className={highlight ? "text-[11px] font-bold uppercase tracking-wide text-[#6B5FCF] leading-tight break-words" : "text-[11px] text-gray-500 leading-tight break-words"}>
               {item.label}
             </p>
-            <p className={highlight ? "text-lg font-bold text-[#3d3480] truncate mt-1" : "text-base font-semibold text-gray-900 truncate mt-1"} title={item.value}>
-              {item.value}
+            <p
+              className={
+                highlight
+                  ? `mt-0.5 font-bold leading-snug text-[#3d3480] ${precise ? "break-all text-[11px]" : `break-words ${valueSize(shown)}`}`
+                  : `mt-0.5 font-semibold leading-snug text-gray-900 ${precise ? "break-all text-[11px]" : `break-words ${valueSize(shown)}`}`
+              }
+              title={item.value}
+            >
+              {shown}
             </p>
           </div>
         );

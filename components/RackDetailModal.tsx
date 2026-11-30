@@ -7,7 +7,7 @@ import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
 import { SpecCards } from "./DetailBits";
 import { collectMedia } from "@/lib/media";
-import { coordPair, latText, lngText } from "@/lib/coord";
+import { coordPair, fullDecimal, latText, lngText } from "@/lib/coord";
 
 interface RackDetailModalProps {
   rack: Rack;
@@ -49,7 +49,7 @@ export function RackDetailModal({ rack, onClose }: RackDetailModalProps) {
   const cards = [
     { label: "Rack Type", value: rack.rackType },
     { label: "Created By", value: createdBy || "—" },
-    { label: "Accuracy", value: rack.accuracy != null ? `${rack.accuracy} m` : "—" },
+    { label: "Accuracy", value: fullDecimal(rack.accuracy, "m") || "—" },
   ];
 
   return (
@@ -103,7 +103,7 @@ export function RackDetailModal({ rack, onClose }: RackDetailModalProps) {
           <div className="space-y-3">
             <SectionTitle title="Location Details" />
             <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-[6px] border border-[#e6e8ee] bg-[#f7f6fe]">
-              <span className="text-sm font-mono text-gray-800 break-all">
+              <span className="min-w-0 break-all font-mono text-[12px] leading-snug text-gray-800">
                 <span className="text-gray-400">Lat</span> {latText(rack)}{" "}
                 <span className="text-gray-400 ml-2">Long</span> {lngText(rack)}
               </span>

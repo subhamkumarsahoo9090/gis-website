@@ -113,7 +113,7 @@ export function BlowingDetailModalDetails({
             <div>
               <label className="block text-sm font-medium text-gray-600 mb-1">Coordinates</label>
               <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                <span className="font-mono text-sm text-gray-700">
+                <span className="break-all font-mono text-[12px] leading-snug text-gray-700">
                   <span className="text-gray-500">Lat</span> {latText(blowingManhole)}
                   <span className="text-gray-500 ml-3">Long</span> {lngText(blowingManhole)}
                 </span>
@@ -382,7 +382,7 @@ export function BlowingDetailModalDetails({
                                   <p className="font-semibold text-gray-800 mb-2">{displayLandmark.name}</p>
                                 )}
                                 <div className="space-y-1">
-                                    <p className="font-mono text-sm text-gray-700">
+                                    <p className="break-all font-mono text-[12px] leading-snug text-gray-700">
                                       <span className="text-gray-500">Lat</span> {latText(displayLandmark)}
                                       <span className="text-gray-500 ml-3">Long</span> {lngText(displayLandmark)}
                                     </p>

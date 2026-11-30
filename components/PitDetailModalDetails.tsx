@@ -5,7 +5,7 @@ import { StoredRecord } from "./StoredRecord";
 import { SpecCards } from "./DetailBits";
 import { blockCodeText, isDatabaseId, refId } from "@/lib/refId";
 import { collectMedia } from "@/lib/media";
-import { coordPair, latText, lngText } from "@/lib/coord";
+import { coordPair, fullDecimal, latText, lngText } from "@/lib/coord";
 
 interface Landmark {
   name?: string;
@@ -142,7 +142,7 @@ export function PitDetailModalDetails({
           { label: "Depth", value: `${pit.depth || 0}m` },
           { label: "Road Offset", value: `${pit.roadoffset || 0}m` },
           { label: "Chainage", value: pit.chainageNumber != null && pit.chainageNumber !== "" ? String(pit.chainageNumber) : "N/A" },
-          { label: "Accuracy", value: pit.accuracy != null && pit.accuracy !== "" ? `${pit.accuracy} m` : "—" },
+          { label: "Accuracy", value: fullDecimal(pit.accuracy, "m") || "—" },
         ]}
       />
 
@@ -155,7 +155,7 @@ export function PitDetailModalDetails({
               <label className="block text-[12px] font-medium text-gray-500 mb-1">Coordinates</label>
               <div className="rounded-[6px] border border-[#e6e8ee] bg-gradient-to-r from-[#f5f3ff] to-[#f0f9ff] px-3 py-2.5">
                 <div className="flex items-center gap-3">
-                  <div className="flex-1 min-w-0 truncate font-mono text-sm text-gray-800">
+                  <div className="flex-1 min-w-0 break-all font-mono text-[12px] leading-snug text-gray-800">
                     <span className="text-gray-500">Lat</span> {latText(pit)}
                     <span className="text-gray-500 ml-3">Long</span> {lngText(pit)}
                   </div>
@@ -437,7 +437,7 @@ export function PitDetailModalDetails({
                                   {displayLandmark.name && (
                                     <p className="font-semibold text-gray-800 mb-2">{displayLandmark.name}</p>
                                   )}
-                                  <p className="font-mono text-sm text-gray-700">
+                                  <p className="break-all font-mono text-[12px] leading-snug text-gray-700">
                                     <span className="text-gray-500">Lat</span> {latText(displayLandmark)}
                                     <span className="text-gray-500 ml-3">Long</span> {lngText(displayLandmark)}
                                   </p>

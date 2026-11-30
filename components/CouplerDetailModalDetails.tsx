@@ -47,7 +47,7 @@ export function CouplerDetailModalDetails({
             <div>
               <label className="block text-sm font-medium text-gray-600 mb-1">Coordinates</label>
               <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                <span className="font-mono text-sm text-gray-700">
+                <span className="break-all font-mono text-[12px] leading-snug text-gray-700">
                   <span className="text-gray-500">Lat</span> {latText(coupler.pit)}
                   <span className="text-gray-500 ml-3">Long</span> {lngText(coupler.pit)}
                 </span>
