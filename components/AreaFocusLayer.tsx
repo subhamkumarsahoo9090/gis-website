@@ -43,8 +43,6 @@ export function AreaFocusLayer() {
         center.lat >= south && center.lat <= north && center.lng >= west && center.lng <= east;
       if (!mapFocus.restoreView || !inside) {
         map.fitBounds(mapFocus.bounds, { padding: [40, 40], animate: false });
-      } else {
-        map.setView(center, map.getZoom(), { animate: false });
       }
     };
     map.whenReady(() => {

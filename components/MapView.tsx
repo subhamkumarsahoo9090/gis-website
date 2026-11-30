@@ -1,7 +1,8 @@
 "use client";
 
-import { MapContainer, TileLayer, Marker, Popup, useMapEvents, useMap, Polyline, LayersControl } from "react-leaflet";
-import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline, LayersControl } from "react-leaflet";
+import { useState, useEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
 import { CoordinateDisplay } from "./CoordinateDisplay";
@@ -170,10 +171,6 @@ if (typeof window !== "undefined") {
   L.Marker.prototype.options.icon = DefaultIcon;
 }
 
-interface MapEventsProps {
-  onCoordinateChange: (lat: number, lng: number, zoom: number) => void;
-}
-
 function remember(kind: string, id: string) {
   return {
     eventHandlers: {
@@ -230,27 +227,61 @@ function PopupMemory() {
   return null;
 }
 
-function MapEvents({ onCoordinateChange }: MapEventsProps) {
-  const map = useMapEvents({
-    moveend: () => {
+function sameCamera(
+  current: { lat: number; lng: number; zoom: number },
+  lat: number,
+  lng: number,
+  zoom: number
+) {
+  return current.zoom === zoom && Math.abs(current.lat - lat) < 1e-6 && Math.abs(current.lng - lng) < 1e-6;
+}
+
+/** Tracks the camera without re-rendering the markers. A parent setState on moveend rebuilds every popup and Leaflet pans again. */
+function MapCamera() {
+  const map = useMap();
+  const [coordinates, setCoordinates] = useState(() => {
+    const center = map.getCenter();
+    return { lat: center.lat, lng: center.lng, zoom: map.getZoom() };
+  });
+
+  useEffect(() => {
+    const onMove = () => {
       const size = map.getSize();
       if (size.x < 80 || size.y < 80) return;
       const center = map.getCenter();
       const zoom = map.getZoom();
-      onCoordinateChange(center.lat, center.lng, zoom);
-    },
-    baselayerchange: (event) => {
-      const name = event.name;
-      const layer = name === "Satellite" ? "satellite" : name === "Terrain" ? "terrain" : "default";
+      setCoordinates((current) =>
+        sameCamera(current, center.lat, center.lng, zoom)
+          ? current
+          : { lat: center.lat, lng: center.lng, zoom }
+      );
+      const saved = loadView().map;
+      const layer = saved?.layer || "default";
+      if (!saved || !sameCamera(saved, center.lat, center.lng, zoom)) {
+        saveView({ map: { lat: center.lat, lng: center.lng, zoom, layer } });
+      }
+    };
+    const onBase = (event: L.LayersControlEvent) => {
+      const layer = event.name === "Satellite" ? "satellite" : event.name === "Terrain" ? "terrain" : "default";
       const current = loadView().map;
       if (current) saveView({ map: { ...current, layer } });
-    },
-  });
+    };
+    map.on("moveend", onMove);
+    map.on("baselayerchange", onBase);
+    onMove();
+    return () => {
+      map.off("moveend", onMove);
+      map.off("baselayerchange", onBase);
+    };
+  }, [map]);
 
-  return null;
+  const parent = map.getContainer().parentElement;
+  if (!parent) return null;
+  return createPortal(
+    <CoordinateDisplay lat={coordinates.lat} lng={coordinates.lng} zoom={coordinates.zoom} />,
+    parent
+  );
 }
-
-MapEvents.displayName = 'MapEvents';
 
 const DEFAULT_CENTER: [number, number] = [28.5899, 77.3121];
 const DEFAULT_ZOOM = 12;
@@ -297,11 +328,6 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
     }
     return Array.from(groups.values());
   }, [pitData]);
-  const [coordinates, setCoordinates] = useState({
-    lat: DEFAULT_CENTER[0],
-    lng: DEFAULT_CENTER[1],
-    zoom: DEFAULT_ZOOM,
-  });
   const [mounted, setMounted] = useState(false);
   const mapStart = useRef<{ center: [number, number]; zoom: number }>({
     center: DEFAULT_CENTER,
@@ -360,7 +386,6 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
       Number.isFinite(saved.zoom)
     ) {
       mapStart.current = { center: [saved.lat, saved.lng], zoom: saved.zoom };
-      setCoordinates({ lat: saved.lat, lng: saved.lng, zoom: saved.zoom });
       if (saved.layer === "satellite" || saved.layer === "terrain" || saved.layer === "default") {
         setActiveLayer(saved.layer);
       }
@@ -432,12 +457,6 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
   const handleSavePit = (updatedPit: any) => {
     alert(`Updated successfully!`);
     setShowDetailModal(false);
-  };
-
-  const handleCoordinateChange = (lat: number, lng: number, zoom: number) => {
-    setCoordinates({ lat, lng, zoom });
-    const layer = loadView().map?.layer || "default";
-    saveView({ map: { lat, lng, zoom, layer } });
   };
 
   if (!mounted) {
@@ -595,7 +614,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
             />
           </LayersControl.BaseLayer>
         </LayersControl>
-        <MapEvents onCoordinateChange={handleCoordinateChange} />
+        <MapCamera />
         <PopupMemory />
         <AreaFocusLayer />
         <ExternalDataLayer />
@@ -865,12 +884,6 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
 
 
       </MapContainer>
-
-      <CoordinateDisplay
-        lat={coordinates.lat}
-        lng={coordinates.lng}
-        zoom={coordinates.zoom}
-      />
     </div>
   );
 }
