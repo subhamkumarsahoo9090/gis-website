@@ -271,12 +271,26 @@ function snapshotNode(el: Element, origin: DOMRect): DrawNode | null {
   return node;
 }
 
+function stretch(node: DrawNode): number {
+  let bottom = node.box.y + node.box.h;
+  for (const text of node.texts) bottom = Math.max(bottom, text.y + text.h);
+  for (const child of node.children) bottom = Math.max(bottom, stretch(child));
+  if (bottom > node.box.y + node.box.h + 1) {
+    node.box.h = bottom - node.box.y;
+    node.clip = false;
+  }
+  return node.box.y + node.box.h;
+}
+
 function snapshot(card: HTMLElement): Snapshot {
   const rect = card.getBoundingClientRect();
   if (!(rect.width > 1) || !(rect.height > 1)) throw new Error("The graph is not ready to download.");
   const root = snapshotNode(card, rect);
   if (!root) throw new Error("The graph is not ready to download.");
-  return { width: rect.width, height: rect.height, root };
+  const height = Math.max(rect.height, stretch(root) - root.box.y + 16);
+  root.box.h = height;
+  root.clip = false;
+  return { width: rect.width, height, root };
 }
 
 function blobToDataUrl(blob: Blob) {

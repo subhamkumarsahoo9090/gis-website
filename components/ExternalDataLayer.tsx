@@ -1,7 +1,7 @@
 "use client";
 
 import { useMap } from "react-leaflet";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import { useExternalData, type ExternalFile } from "@/lib/externalData";
 import type { KmlFeature, KmlIconAsset } from "@/lib/kml";
@@ -235,9 +235,98 @@ class ExternalSketch extends L.Layer {
       }
     }
 
+    paintNames(ctx, spots, zoom, size.x, size.y);
     this.spots = spots;
     this.painted = painted;
   }
+}
+
+function pointName(feature: KmlFeature) {
+  const direct = feature.name?.replace(/\s+/g, " ").trim();
+  if (direct) return direct;
+  const named = feature.attributes.find((item) => /^(name|title|label|landmark)$/i.test(item.label));
+  return named?.value.replace(/\s+/g, " ").trim() || "";
+}
+
+/** Names are painted on the same canvas, only for points in view, and only where they do not overlap. */
+function paintNames(ctx: CanvasRenderingContext2D, spots: Spot[], zoom: number, width: number, height: number) {
+  if (zoom < 14 || spots.length === 0) return;
+  const family = getComputedStyle(document.body).fontFamily || "sans-serif";
+  const fontPx = zoom >= 16 ? 12 : 11;
+  ctx.font = `600 ${fontPx}px ${family}`;
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  const cell = zoom >= 17 ? 13 : zoom >= 15 ? 16 : 24;
+  const cols = Math.ceil(width / cell) + 4;
+  const rows = Math.ceil(height / cell) + 4;
+  const taken = new Uint8Array(cols * rows);
+  const claim = (x: number, y: number, w: number, h: number) => {
+    const x0 = Math.max(0, Math.floor(x / cell));
+    const y0 = Math.max(0, Math.floor(y / cell));
+    const x1 = Math.min(cols - 1, Math.floor((x + w) / cell));
+    const y1 = Math.min(rows - 1, Math.floor((y + h) / cell));
+    for (let cy = y0; cy <= y1; cy++) {
+      const row = cy * cols;
+      for (let cx = x0; cx <= x1; cx++) if (taken[row + cx]) return false;
+    }
+    for (let cy = y0; cy <= y1; cy++) {
+      const row = cy * cols;
+      for (let cx = x0; cx <= x1; cx++) taken[row + cx] = 1;
+    }
+    return true;
+  };
+
+  let candidates = spots;
+  if (spots.length > 450) {
+    const coarse = cell * 2;
+    const coarseCols = Math.ceil(width / coarse) + 2;
+    const pick = new Map<number, Spot>();
+    for (const spot of spots) {
+      if (!pointName(spot.point.feature)) continue;
+      const key = Math.floor(spot.y / coarse) * coarseCols + Math.floor(spot.x / coarse);
+      if (!pick.has(key)) pick.set(key, spot);
+    }
+    candidates = Array.from(pick.values());
+  }
+
+  let drawn = 0;
+  for (const spot of candidates) {
+    const label = pointName(spot.point.feature);
+    if (!label) continue;
+    const shown = label.length > 34 ? `${label.slice(0, 32)}…` : label;
+    const textWidth = Math.min(160, ctx.measureText(shown).width);
+    const x = spot.x + 8;
+    const y = spot.y;
+    const top = y - fontPx * 0.55;
+    if (x < 2 || top < 1 || x + textWidth > width - 2 || y > height - 1) continue;
+    if (!claim(x - 2, top, textWidth + 6, fontPx + 3)) continue;
+    ctx.lineJoin = "round";
+    ctx.miterLimit = 2;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(255,255,255,0.94)";
+    ctx.strokeText(shown, x, y);
+    ctx.fillStyle = "#111827";
+    ctx.fillText(shown, x, y);
+    if (++drawn >= 240) break;
+  }
+}
+
+function MapBusy() {
+  const map = useMap();
+  useEffect(() => {
+    const root = map.getContainer();
+    const note = document.createElement("div");
+    note.className = "kml-map-loading";
+    note.setAttribute("role", "status");
+    note.innerHTML = `<span class="kml-map-loading-spin" aria-hidden="true"></span><span>Loading points…</span>`;
+    root.appendChild(note);
+    root.classList.add("kml-map-busy");
+    return () => {
+      note.remove();
+      root.classList.remove("kml-map-busy");
+    };
+  }, [map]);
+  return null;
 }
 
 function strokeLine(ctx: CanvasRenderingContext2D, map: L.Map, positions: [number, number][], skip: number) {
@@ -432,10 +521,15 @@ export function ExternalDataLayer() {
   const { files, focus } = useExternalData();
   const map = useMap();
   const target = files.find((file) => file.id === focus?.id);
+  const [preparing, setPreparing] = useState(false);
 
   useEffect(() => {
     const visible = files.filter((file) => file.visible && file.features.length > 0);
-    if (!visible.length) return;
+    if (!visible.length) {
+      setPreparing(false);
+      return;
+    }
+    setPreparing(true);
 
     let cancel = false;
     let timer = 0;
@@ -446,7 +540,9 @@ export function ExternalDataLayer() {
     let cursor = 0;
 
     const finish = () => {
-      if (cancel || (!points.length && !lines.length)) return;
+      if (cancel) return;
+      setPreparing(false);
+      if (!points.length && !lines.length) return;
       sketch = new ExternalSketch(points, lines);
       map.addLayer(sketch);
       const onClick = (event: L.LeafletMouseEvent) => {
@@ -509,11 +605,17 @@ export function ExternalDataLayer() {
 
     return () => {
       cancel = true;
+      setPreparing(false);
       window.clearTimeout(timer);
       cleanupClick();
       if (sketch && map.hasLayer(sketch)) map.removeLayer(sketch);
     };
   }, [files, map]);
 
-  return <FlyToFile file={target} token={focus?.token ?? 0} />;
+  return (
+    <>
+      <FlyToFile file={target} token={focus?.token ?? 0} />
+      {preparing ? <MapBusy /> : null}
+    </>
+  );
 }

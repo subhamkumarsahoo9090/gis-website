@@ -68,6 +68,45 @@ body {
   display: none; /* Chrome, Safari */
 }
 
+.leaflet-container.kml-map-busy {
+  cursor: progress;
+}
+
+.kml-map-loading {
+  position: absolute;
+  z-index: 800;
+  top: 14px;
+  left: 50%;
+  display: flex;
+  transform: translateX(-50%);
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+  border: 1px solid #e6e8ee;
+  border-radius: 999px;
+  background: #fff;
+  padding: 7px 12px;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.12);
+}
+
+.kml-map-loading-spin {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #e5e7eb;
+  border-top-color: #6b5fcf;
+  border-radius: 999px;
+  animation: kml-map-spin 0.7s linear infinite;
+}
+
+@keyframes kml-map-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .leaflet-div-icon.search-pin,
 .leaflet-div-icon.external-point {
   background: transparent;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { coordNumber, markerPosition } from "@/lib/coord";
 import { downloadCardPng } from "@/lib/downloadCardPng";
 import { refId } from "@/lib/refId";
@@ -234,6 +235,8 @@ export function TrenchDepthGraph({
   const [hover, setHover] = useState<number | null>(null);
   const [pinned, setPinned] = useState<number | null>(null);
   const [stationsOpen, setStationsOpen] = useState(false);
+  const [forExport, setForExport] = useState(false);
+  const [exportFrameH, setExportFrameH] = useState(0);
   const activeIndex = hover ?? pinned;
 
   const xScale = axisScale(points.reduce((max, point) => Math.max(max, point.distance), 0));
@@ -287,16 +290,47 @@ export function TrenchDepthGraph({
     if (!card || savingRef.current) return;
     if (points.length > 0 && !card.querySelector("[data-export-chart='true']")) return;
     savingRef.current = true;
+    const wasOpen = stationsOpen;
+    const frameH = Math.round(frameRef.current?.getBoundingClientRect().height ?? 0);
+    const closeExport = () => {
+      flushSync(() => {
+        setForExport(false);
+        setExportFrameH(0);
+        setStationsOpen(wasOpen);
+      });
+    };
     let job: Promise<void>;
     try {
-      job = downloadCardPng(card, downloadName(trench));
+      flushSync(() => {
+        setSaving(true);
+        setExportFrameH(frameH);
+        setForExport(true);
+        setStationsOpen(true);
+      });
+      const locked: Array<{ el: HTMLElement; css: string }> = [];
+      let node: HTMLElement | null = card;
+      for (let depth = 0; node && depth < 4; depth += 1, node = node.parentElement) {
+        locked.push({ el: node, css: node.style.cssText });
+        node.style.setProperty("height", "auto", "important");
+        node.style.setProperty("max-height", "none", "important");
+        node.style.setProperty("overflow", "visible", "important");
+      }
+      try {
+        job = downloadCardPng(card, downloadName(trench));
+      } finally {
+        locked.forEach((item) => {
+          item.el.style.cssText = item.css;
+        });
+      }
+      closeExport();
     } catch (error) {
-      savingRef.current = false;
       console.error(error);
       showErrorToast("Could not download the graph.");
+      closeExport();
+      savingRef.current = false;
+      setSaving(false);
       return;
     }
-    setSaving(true);
     job
       .catch((error) => {
         console.error(error);
@@ -309,7 +343,7 @@ export function TrenchDepthGraph({
   };
 
   return (
-    <section ref={cardRef} className={`rounded-[6px] border border-[#e6e8ee] bg-white ${roomy ? "flex h-full min-h-0 flex-col p-4" : "p-3"}`}>
+    <section ref={cardRef} className={`rounded-[6px] border border-[#e6e8ee] bg-white ${roomy ? `flex flex-col p-4 ${forExport ? "h-auto" : "h-full min-h-0"}` : "p-3"}`}>
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <SectionTitle title="Depth profile" />
@@ -395,8 +429,8 @@ export function TrenchDepthGraph({
 
           <div
             ref={frameRef}
-            className={roomy ? "relative mt-3 min-h-[280px] w-full flex-1" : "relative mt-3 w-full"}
-            style={roomy ? undefined : { height: layout.h }}
+            className={roomy ? `relative mt-3 w-full ${forExport ? "shrink-0" : "min-h-[280px] flex-1"}` : "relative mt-3 w-full"}
+            style={roomy ? (forExport && exportFrameH > 0 ? { height: exportFrameH } : undefined) : { height: layout.h }}
           >
             {box.w > 0 && box.h > 0 && (
             <svg
@@ -569,7 +603,7 @@ export function TrenchDepthGraph({
             </p>
           )}
 
-          <div className="mt-3 shrink-0 overflow-hidden rounded-[6px] border border-[#eef0f3] bg-white">
+          <div className={`mt-3 shrink-0 rounded-[6px] border border-[#eef0f3] bg-white ${forExport ? "overflow-visible" : "overflow-hidden"}`}>
             <button
               type="button"
               aria-expanded={stationsOpen}
@@ -598,7 +632,7 @@ export function TrenchDepthGraph({
               <span className="text-right">Distance</span>
               <span className="text-right">Depth</span>
             </div>
-            <ul className="max-h-56 divide-y divide-[#f3f4f6] overflow-y-auto border-t border-[#eef0f3]">
+            <ul className={`${forExport ? "" : "max-h-56 overflow-y-auto"} divide-y divide-[#f3f4f6] border-t border-[#eef0f3]`}>
               {points.map((point, index) => {
                 const on = activeIndex === index;
                 const isDeepest = point.key === deepest?.key;

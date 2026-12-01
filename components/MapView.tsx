@@ -355,7 +355,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
   const [selectedPitCoordinate, setSelectedPitCoordinate] = useState<any>(null);
   const [showPitCoordinateDetailModal, setShowPitCoordinateDetailModal] = useState(false);
   const [selectedTrenchId, setSelectedTrenchId] = useState<string | null>(null);
-  const [trenchPitCoordinates, setTrenchPitCoordinates] = useState<any[]>([]);
+  const [trenchPitCoordinates, setTrenchPitCoordinates] = useState<{ id: string; points: any[] }>({ id: "", points: [] });
   const [selectedBlowingManhole, setSelectedBlowingManhole] = useState<any>(null);
   const [showBlowingDetailModal, setShowBlowingDetailModal] = useState(false);
   const [activeLayer, setActiveLayer] = useState<'default' | 'satellite' | 'terrain'>('default');
@@ -400,28 +400,33 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
   }, []);
 
   useEffect(() => {
-    if (selectedTrenchId) {
-      pitCoordinatesService.getPitCoordinateByTrenchId(selectedTrenchId)
-        .then((response) => {
-          if (response.data.success) {
-            console.log(response.data.data, "response.data.data");
-            setTrenchPitCoordinates(response.data.data.map((item: any) => {
-              const prev = item.prevCoordinate && typeof item.prevCoordinate === "object" ? item.prevCoordinate : null;
-              const next = item.nextCoordinate && typeof item.nextCoordinate === "object" ? item.nextCoordinate : null;
-              return {
-                ...withExactCoords(item),
-                prevCoordinate: prev ? withExactCoords(prev) : null,
-                nextCoordinate: next ? withExactCoords(next) : null,
-              };
-            }));
-          }
-        })
-        .catch((error) => {
-          console.error('Error fetching pit coordinates:', error);
-        });
-    } else {
-      setTrenchPitCoordinates([]);
+    if (!selectedTrenchId) {
+      setTrenchPitCoordinates({ id: "", points: [] });
+      return;
     }
+    let cancelled = false;
+    pitCoordinatesService.getPitCoordinateByTrenchId(selectedTrenchId)
+      .then((response) => {
+        if (cancelled || !response.data.success) return;
+        setTrenchPitCoordinates({
+          id: selectedTrenchId,
+          points: response.data.data.map((item: any) => {
+            const prev = item.prevCoordinate && typeof item.prevCoordinate === "object" ? item.prevCoordinate : null;
+            const next = item.nextCoordinate && typeof item.nextCoordinate === "object" ? item.nextCoordinate : null;
+            return {
+              ...withExactCoords(item),
+              prevCoordinate: prev ? withExactCoords(prev) : null,
+              nextCoordinate: next ? withExactCoords(next) : null,
+            };
+          }),
+        });
+      })
+      .catch((error) => {
+        console.error('Error fetching pit coordinates:', error);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedTrenchId]);
 
   const handleMoreClick = (pit: any) => {
@@ -779,8 +784,8 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
 
         {/* Trench Polylines and Markers */}
         {layers.Trench && asList(trenchData).map((trench) => {
-          const fromSelection = selectedTrenchId === trench._id && trenchPitCoordinates.length > 0;
-          const savedPoints = fromSelection ? trenchPitCoordinates : pointsForTrench(trench._id, pitCoordinate);
+          const fromSelection = trenchPitCoordinates.id === trench._id && trenchPitCoordinates.points.length > 0;
+          const savedPoints = fromSelection ? trenchPitCoordinates.points : pointsForTrench(trench._id, pitCoordinate);
           const positions = trenchPositions(trench, savedPoints, true);
           const start = markerPosition(trench.startPit);
           const end = markerPosition(trench.endPit);
@@ -790,11 +795,11 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
               {positions.length >= 2 && (
                 <Polyline
                   positions={positions}
+                  smoothFactor={1}
                   pathOptions={{
-                    color: selectedTrenchId === trench._id ? '#dc2626' : TRENCH_LINE_COLOR,
-                    weight: 4,
-                    opacity: 0.9,
-                    dashArray: '10, 5'
+                    color: TRENCH_LINE_COLOR,
+                    weight: 6,
+                    opacity: 0.95,
                   }}
                   eventHandlers={{
                     add: (event) => {
@@ -802,8 +807,14 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                       target.options.gisKind = "trench";
                       target.options.gisId = trench._id;
                     },
-                    click: () => {
-                      setSelectedTrenchId(selectedTrenchId === trench._id ? null : trench._id);
+                    click: (event) => {
+                      const line = event.target as L.Polyline;
+                      const at = (event as L.LeafletMouseEvent).latlng;
+                      if (selectedTrenchId !== trench._id) setSelectedTrenchId(trench._id);
+                      const open = () => line.openPopup(at);
+                      open();
+                      window.setTimeout(open, 0);
+                      window.setTimeout(open, 350);
                     }
                   }}
                 >

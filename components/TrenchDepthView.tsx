@@ -6,7 +6,6 @@ import { withExactCoords } from "@/lib/coord";
 import { pitCoordinatesService } from "@/services/pitCoordinates.service";
 import { trenchService } from "@/services/trench.service";
 import { TrenchDepthGraph } from "./TrenchDepthGraph";
-import { RecordDownloadButton } from "./RecordDownloadButton";
 
 function unwrapRecord(body: any) {
   if (body?.data && typeof body.data === "object" && !Array.isArray(body.data)) return body.data;
@@ -95,12 +94,6 @@ export function TrenchDepthView({ trenchId }: { trenchId: string }) {
             <span className="truncate text-[11px] text-gray-500">{ends || "Trench cross-section"}</span>
           </div>
         </div>
-        {trench && (
-          <RecordDownloadButton
-            data={{ trench, pitCoordinates: pits }}
-            fileName={`depth-${trench.name || trench._id || "export"}`}
-          />
-        )}
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
