@@ -241,6 +241,8 @@ function sameCamera(
 }
 
 /** Tracks the camera without re-rendering the markers. A parent setState on moveend rebuilds every popup and Leaflet pans again. */
+const GOOGLE_SUBDOMAINS = ["mt0", "mt1", "mt2", "mt3"];
+
 function MapCamera() {
   const map = useMap();
   const { mapFocus } = useAuth();
@@ -370,8 +372,8 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
 
   const tileLayers = useMemo(() => ({
     default: {
-      url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+      url: "https://{s}.google.com/vt/lyrs=m&hl=en&gl=IN&x={x}&y={y}&z={z}",
+      attribution: "&copy; Google",
       name: "Default",
     },
     satellite: {
@@ -639,8 +641,9 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
             <TileLayer
               attribution={tileLayers.default.attribution}
               url={tileLayers.default.url}
+              subdomains={GOOGLE_SUBDOMAINS}
               maxZoom={28}
-              maxNativeZoom={19}
+              maxNativeZoom={21}
             />
           </LayersControl.BaseLayer>
           <LayersControl.BaseLayer checked={activeLayer === 'satellite'} name="Satellite">

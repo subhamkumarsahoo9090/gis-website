@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { ExternalDataPanel } from "./ExternalDataPanel";
 import { setExternalPanelOpen, useExternalData } from "@/lib/externalData";
 import { useAuth } from "@/context/contextProvider";
-import { LucideIcon, ChartLine, NotepadText, SquareKanban } from "lucide-react";
+import { LucideIcon, ChartLine, NotepadText } from "lucide-react";
 import RowReportPopup from "./RowReportPopup";
 
 interface TipStyle {
@@ -181,6 +181,29 @@ const ToolbarGroup = ({
   );
 };
 
+function ExternalDataIcon() {
+  return (
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M2 12h6.5" />
+      <path d="M5 8.5 8.5 12 5 15.5" />
+      <rect x="11" y="4" width="10" height="16" rx="2" />
+      <path d="M14 8.5h4" />
+      <path d="M14 12h4" />
+      <path d="M14 15.5h3" />
+    </svg>
+  );
+}
+
 interface IconDataItem {
   id: string;
   title: string;
@@ -228,7 +251,7 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
     {
       id: "external data view",
       title: "External Data View",
-      icon: <SquareKanban size={20} />,
+      icon: <ExternalDataIcon />,
       subActions: [],
       active: panelOpen,
       onClick: () => setExternalPanelOpen(!panelOpen),
