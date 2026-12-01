@@ -14,7 +14,8 @@ import { couplerService } from "@/services/coupler.service";
 import { blowingManholesService } from "@/services/blowingManholes.service";
 import { rackService } from "@/services/rack.service";
 import { geoLayerService } from "@/services/geoLayer.service";
-import { blockCodeText, refId, refLabel } from "@/lib/refId";
+import { blockCodeText, isDatabaseId, refId, refLabel } from "@/lib/refId";
+import { collectMedia } from "@/lib/media";
 import { formatWhen } from "@/utils/formatDate";
 import { showErrorToast } from "@/utils/toast";
 import { buildKml, buildShapefileZip, type ReportPoint } from "@/lib/geoExport";
@@ -39,7 +40,12 @@ type ReportRow = {
   longitude: string;
   accuracy: number | null;
   details: string;
+  detailItems: DetailItem[];
+  images: string[];
+  videos: string[];
 };
+
+type DetailItem = { label: string; value: string };
 
 type Place = { regionId: string; region: string; cityId: string; city: string; block: string };
 
@@ -118,6 +124,8 @@ function reportPoints(rows: ReportRow[]): ReportPoint[] {
     longitude: row.longitude,
     accuracy: row.accuracy == null ? "" : String(row.accuracy),
     details: row.details,
+    images: row.images,
+    videos: row.videos,
   }));
 }
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -359,16 +367,225 @@ function accuracyOf(record: any): number | null {
   return Number.isFinite(number) ? number : null;
 }
 
+const FIELD_ORDER = [
+  "networkId", "name", "roadside", "depth", "roadoffset", "chainageNumber", "accuracy",
+  "latitude", "longitude", "blockcode", "block", "typeOfPit", "sizeOfPit", "typeOfManhole",
+  "sizeOfManhole", "nearestLandmark", "centreLineDistance", "centerLineDistance", "couplerType",
+  "makeAndSize", "trenchType", "trenchServiceType", "trenchHeight", "trenchWidth", "trenchLength",
+  "numberOfDucts", "strataType", "mcgmWard", "ownershipType", "isAcquire", "acquireFrom",
+  "specification", "selectVendor", "itemCode", "category", "gpName", "ringDetail", "spanName",
+  "startPit", "endPit", "startPole", "endPole", "pole", "pit", "locationA", "locationB", "pincode",
+  "startManholePit", "endManholePit", "typeOfOFC", "drumId", "startReading", "endReading",
+  "readingUsed", "lengthOfOfcUsed", "blowingManhole", "rackType", "poleType", "height", "spanType",
+  "length", "type", "assetType", "pointType", "indicatorType", "indicatorNumber", "splitterType",
+  "servedByRing", "ownVendor", "region", "province", "remarks", "isManHole", "isCoupler", "isOFC",
+  "isFdp", "ofcId", "landmarks",
+];
+
+const FIELD_LABELS: Record<string, string> = {
+  networkId: "Network Id",
+  roadside: "Road Side",
+  roadoffset: "Road Offset",
+  chainageNumber: "Chainage",
+  blockcode: "Block Code",
+  typeOfPit: "Pit Type",
+  sizeOfPit: "Pit Size",
+  typeOfManhole: "Manhole Type",
+  sizeOfManhole: "Manhole Size",
+  nearestLandmark: "Nearest Landmark",
+  centreLineDistance: "Centre Line Distance",
+  centerLineDistance: "Center Line Distance",
+  couplerType: "Coupler Type",
+  makeAndSize: "Make And Size",
+  trenchType: "Trench Type",
+  trenchServiceType: "Trench Service",
+  trenchHeight: "Trench Height",
+  trenchWidth: "Trench Width",
+  trenchLength: "Trench Length",
+  numberOfDucts: "Number Of Ducts",
+  strataType: "Strata Type",
+  mcgmWard: "MCGM Ward",
+  ownershipType: "Ownership",
+  isAcquire: "Acquired",
+  acquireFrom: "Acquired From",
+  selectVendor: "Vendor",
+  gpName: "GP Name",
+  ringDetail: "Ring Detail",
+  spanName: "Span Name",
+  startPit: "Start Pit",
+  endPit: "End Pit",
+  startPole: "Start Pole",
+  endPole: "End Pole",
+  locationA: "Location A",
+  locationB: "Location B",
+  startManholePit: "Start Manhole Pit",
+  endManholePit: "End Manhole Pit",
+  typeOfOFC: "OFC Type",
+  drumId: "Drum Id",
+  startReading: "Start Reading",
+  endReading: "End Reading",
+  readingUsed: "Reading Used",
+  lengthOfOfcUsed: "OFC Length Used",
+  blowingManhole: "Blowing Manhole",
+  rackType: "Rack Type",
+  poleType: "Pole Type",
+  spanType: "Span Type",
+  assetType: "Asset Type",
+  pointType: "Point Type",
+  indicatorType: "Indicator Type",
+  indicatorNumber: "Indicator Number",
+  splitterType: "Splitter Type",
+  servedByRing: "Served By Ring",
+  ownVendor: "Own Vendor",
+  isManHole: "Is Manhole",
+  isCoupler: "Is Coupler",
+  isOFC: "Is OFC",
+  isFdp: "Is FDP",
+  ofcId: "OFC",
+};
+
+const METER_FIELDS = new Set([
+  "depth", "roadoffset", "trenchHeight", "trenchWidth", "trenchLength", "centreLineDistance",
+  "centerLineDistance", "length", "height", "lengthOfOfcUsed", "readingUsed", "accuracy",
+  "startReading", "endReading",
+]);
+
+const HIDDEN_KEYS = new Set([
+  "_id", "__v", "id", "password", "createdBy", "createdAt", "updatedAt", "created_at", "updated_at",
+  "createdOn", "updatedOn", "created_on", "updated_on", "Created_On", "Updated_On", "createdDate",
+  "user", "userId", "latitudeExact", "longitudeExact",
+]);
+
+const MEDIA_KEY = /image|video|photo|thumbnail|picture|scan/i;
+
+function fieldLabel(key: string) {
+  if (FIELD_LABELS[key]) return FIELD_LABELS[key];
+  const spaced = key.replace(/[_-]+/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
+}
+
+function withUnit(key: string, value: string) {
+  if (!METER_FIELDS.has(key) || !value || /[a-zA-Z]/.test(value)) return value;
+  return `${value} m`;
+}
+
+function scalarText(value: unknown): string {
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") return exactDecimal(value);
+  if (typeof value === "string") return isDatabaseId(value) ? "" : value.trim();
+  if (value && typeof value === "object") {
+    if ("$numberDecimal" in value) return exactDecimal(value);
+    if ("$date" in value) return formatWhen((value as { $date: unknown }).$date);
+    if ("$numberLong" in value) return String((value as { $numberLong: unknown }).$numberLong ?? "");
+  }
+  return "";
+}
+
+function linkedText(value: unknown): string {
+  const label = refLabel(value);
+  if (!label || !value || typeof value !== "object") return label;
+  const record = value as { latitude?: unknown; longitude?: unknown; latitudeExact?: unknown; longitudeExact?: unknown };
+  const latitude = coord(storedCoord(record, "latitude"));
+  const longitude = coord(storedCoord(record, "longitude"));
+  return latitude && longitude ? `${label} (${latitude}, ${longitude})` : label;
+}
+
+function landmarkLine(item: any): string {
+  if (!item || typeof item !== "object") return "";
+  const latitude = coord(storedCoord(item, "latitude"));
+  const longitude = coord(storedCoord(item, "longitude"));
+  const image = typeof item.image === "string" ? item.image.trim() : "";
+  return [
+    scalarText(item.name),
+    latitude && longitude ? `${latitude}, ${longitude}` : "",
+    item.accuracy != null && item.accuracy !== "" ? `Accuracy ${scalarText(item.accuracy) || item.accuracy}` : "",
+    image ? `Image ${image}` : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function orderedKeys(record: Record<string, unknown>) {
+  return Object.keys(record).sort((left, right) => {
+    const leftIndex = FIELD_ORDER.indexOf(left);
+    const rightIndex = FIELD_ORDER.indexOf(right);
+    if (leftIndex === -1 && rightIndex === -1) return 0;
+    if (leftIndex === -1) return 1;
+    if (rightIndex === -1) return -1;
+    return leftIndex - rightIndex;
+  });
+}
+
+function recordMedia(record: any) {
+  const collected = collectMedia(record);
+  const images = [...collected.images];
+  const videos = [...collected.videos];
+  const seen = new Set(images);
+  const landmarks = Array.isArray(record?.landmarks) ? record.landmarks : [];
+  landmarks.forEach((landmark: any) => {
+    const url = typeof landmark?.image === "string" ? landmark.image.trim() : "";
+    if (!/^https?:\/\//i.test(url) || seen.has(url)) return;
+    seen.add(url);
+    images.push(url);
+  });
+  return { images, videos };
+}
+
+function recordSnapshot(record: any): { items: DetailItem[]; images: string[]; videos: string[] } {
+  const items: DetailItem[] = [];
+  if (record && typeof record === "object") {
+    for (const key of orderedKeys(record)) {
+      if (HIDDEN_KEYS.has(key) || MEDIA_KEY.test(key)) continue;
+      const value = record[key];
+      if (value == null || value === "") continue;
+      if (key === "latitude" || key === "longitude") {
+        const shown = coord(storedCoord(record, key));
+        if (shown) items.push({ label: fieldLabel(key), value: shown });
+        continue;
+      }
+      if (key === "landmarks" && Array.isArray(value)) {
+        value.forEach((landmark, index) => {
+          const line = landmarkLine(landmark);
+          if (line) items.push({ label: `Landmark ${index + 1}`, value: line });
+        });
+        continue;
+      }
+      if (Array.isArray(value)) {
+        const parts = value.map((item) => scalarText(item) || linkedText(item)).filter(Boolean);
+        if (parts.length) items.push({ label: fieldLabel(key), value: parts.join(", ") });
+        continue;
+      }
+      const simple = scalarText(value);
+      if (simple) {
+        items.push({ label: fieldLabel(key), value: withUnit(key, simple) });
+        continue;
+      }
+      const linked = linkedText(value);
+      if (linked) items.push({ label: fieldLabel(key), value: linked });
+    }
+  }
+  const media = recordMedia(record);
+  return { items, images: media.images, videos: media.videos };
+}
+
 function pushRow(
   rows: ReportRow[],
   entityType: string,
   record: any,
   place: Place,
   users: Map<string, UserRow>,
-  fields: { name: string; latitude?: unknown; longitude?: unknown; details: string }
+  fields: { name: string; latitude?: unknown; longitude?: unknown }
 ) {
   const stamp = stampOf(record);
   const owner = ownerOf(stamp.createdBy, users);
+  const snap = recordSnapshot(record);
+  if (place.block && !snap.items.some((item) => item.label === "Block" || item.label === "Block Code")) {
+    snap.items.push({ label: "Block", value: place.block });
+  }
+  const accuracy = accuracyOf(record);
+  if (accuracy != null && !snap.items.some((item) => item.label === "Accuracy")) {
+    snap.items.push({ label: "Accuracy", value: `${accuracy} m` });
+  }
   rows.push({
     entityType,
     name: fields.name || "—",
@@ -383,8 +600,11 @@ function pushRow(
     updatedAt: stamp.updatedAt,
     latitude: coord(fields.latitude),
     longitude: coord(fields.longitude),
-    accuracy: accuracyOf(record),
-    details: fields.details,
+    accuracy,
+    details: snap.items.map((item) => `${item.label}: ${item.value}`).join("\n"),
+    detailItems: snap.items,
+    images: snap.images,
+    videos: snap.videos,
   });
 }
 
@@ -402,17 +622,13 @@ function buildRows(
       name: text(item.name),
       latitude: storedCoord(item, "latitude"),
       longitude: storedCoord(item, "longitude"),
-      details: [item.roadside, item.depth != null ? `Depth ${item.depth}` : "", item.chainageNumber != null ? `Chainage ${item.chainageNumber}` : ""]
-        .filter(Boolean)
-        .join(" · "),
     })
   );
   sources.manholes.forEach((item) =>
     pushRow(rows, "Manhole", item, place(item), users, {
-      name: text(item.pit?.name) || text(item.typeOfPit) || "Manhole",
+      name: text(item.pit?.name) || text(item.typeOfManhole) || text(item.typeOfPit) || "Manhole",
       latitude: storedCoord(item.pit, "latitude"),
       longitude: storedCoord(item.pit, "longitude"),
-      details: [item.typeOfPit, item.sizeOfPit].filter(Boolean).join(" · "),
     })
   );
   sources.trenches.forEach((item) =>
@@ -420,7 +636,6 @@ function buildRows(
       name: text(item.name) || "Trench",
       latitude: storedCoord(item.startPit, "latitude"),
       longitude: storedCoord(item.startPit, "longitude"),
-      details: [item.trenchType, item.trenchLength != null ? `Length ${item.trenchLength}` : ""].filter(Boolean).join(" · "),
     })
   );
   sources.ofc.forEach((item) =>
@@ -428,7 +643,6 @@ function buildRows(
       name: text(item.makeAndSize) || text(item.drumId) || "OFC",
       latitude: storedCoord(item.startManholePit, "latitude"),
       longitude: storedCoord(item.startManholePit, "longitude"),
-      details: [item.typeOfOFC, item.lengthOfOfcUsed != null ? `Used ${item.lengthOfOfcUsed}` : ""].filter(Boolean).join(" · "),
     })
   );
   sources.couplers.forEach((item) =>
@@ -436,7 +650,6 @@ function buildRows(
       name: text(item.pit?.name) || text(item.couplerType) || "Coupler",
       latitude: storedCoord(item.pit, "latitude"),
       longitude: storedCoord(item.pit, "longitude"),
-      details: [item.couplerType, item.makeAndSize].filter(Boolean).join(" · "),
     })
   );
   sources.blowing.forEach((item) =>
@@ -444,7 +657,6 @@ function buildRows(
       name: text(item.name) || text(item.typeOfManhole) || "Blowing",
       latitude: storedCoord(item, "latitude"),
       longitude: storedCoord(item, "longitude"),
-      details: [item.typeOfManhole, item.sizeOfManhole].filter(Boolean).join(" · "),
     })
   );
   sources.racks.forEach((item) =>
@@ -452,7 +664,6 @@ function buildRows(
       name: text(item.rackType) || "Rack",
       latitude: storedCoord(item, "latitude"),
       longitude: storedCoord(item, "longitude"),
-      details: text(item.rackType),
     })
   );
   sources.poles.forEach((item) =>
@@ -460,7 +671,6 @@ function buildRows(
       name: text(item.name) || text(item.poleType) || "Pole",
       latitude: storedCoord(item, "latitude"),
       longitude: storedCoord(item, "longitude"),
-      details: text(item.poleType || item.type),
     })
   );
   sources.spans.forEach((item) =>
@@ -468,23 +678,20 @@ function buildRows(
       name: text(item.name) || "Span",
       latitude: storedCoord(item.startPole, "latitude"),
       longitude: storedCoord(item.startPole, "longitude"),
-      details: [text(item.spanType || item.type), item.length != null ? `Length ${item.length}` : ""].filter(Boolean).join(" · "),
     })
   );
   sources.fdps.forEach((item) =>
     pushRow(rows, "FDP", item, place(item), users, {
-      name: text(item.name) || "FDP",
+      name: text(item.name) || text(item.pole?.name) || "FDP",
       latitude: storedCoord(item, "latitude") || storedCoord(item.pole, "latitude"),
       longitude: storedCoord(item, "longitude") || storedCoord(item.pole, "longitude"),
-      details: text(item.type),
     })
   );
   [...(sources.assets || []), ...(sources.surveyPoints || [])].forEach((item) =>
-    pushRow(rows, text(item.assetType) === "—" ? "Asset" : text(item.assetType), item, place(item), users, {
+    pushRow(rows, text(item.assetType) || "Asset", item, place(item), users, {
       name: text(item.name) || text(item.assetType) || text(item.pointType) || "Asset",
       latitude: storedCoord(item, "latitude"),
       longitude: storedCoord(item, "longitude"),
-      details: [text(item.pointType), text(item.indicatorType), text(item.splitterType)].filter((part) => part !== "—").join(" · "),
     })
   );
 
@@ -594,6 +801,441 @@ function Field({
       {children}
     </label>
   );
+}
+
+const SHOWN_AS_COLUMN = new Set(["Type", "Name", "Region", "City", "User", "Created On", "Images", "Videos"]);
+
+function detailColumns(rows: ReportRow[]) {
+  const seen = new Set<string>();
+  const labels: string[] = [];
+  rows.forEach((row) => {
+    row.detailItems.forEach((item) => {
+      if (!item.label || SHOWN_AS_COLUMN.has(item.label) || seen.has(item.label)) return;
+      seen.add(item.label);
+      labels.push(item.label);
+    });
+  });
+  return labels;
+}
+
+function detailValue(row: ReportRow, label: string) {
+  return row.detailItems.find((item) => item.label === label)?.value || "";
+}
+
+function ReportTables({ rows, basedOn }: { rows: ReportRow[]; basedOn: "created" | "updated" }) {
+  const groups: { type: string; rows: ReportRow[] }[] = [];
+  rows.forEach((row) => {
+    const group = groups.find((item) => item.type === row.entityType);
+    if (group) group.rows.push(row);
+    else groups.push({ type: row.entityType, rows: [row] });
+  });
+
+  return (
+    <div className="space-y-4">
+      {groups.map((group) => {
+        const columns = detailColumns(group.rows);
+        const showImages = group.rows.some((row) => row.images.length > 0);
+        const showVideos = group.rows.some((row) => row.videos.length > 0);
+        const headings = ["Name", "Region", "City", "User", "Created On", ...columns, ...(showImages ? ["Images"] : []), ...(showVideos ? ["Videos"] : [])];
+        return (
+          <section key={group.type} className="overflow-hidden rounded-[8px] border border-[#e6e8ee] bg-white">
+            <div className="flex items-center justify-between border-b border-[#eef0f3] bg-gradient-to-r from-[#f5f3ff] to-white px-3 py-2">
+              <h3 className="text-[13px] font-semibold text-gray-900">{group.type}</h3>
+              <span className="rounded-full bg-[#6B5FCF]/10 px-2 py-0.5 text-[11px] font-semibold text-[#6B5FCF]">
+                {group.rows.length}
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-[12px] text-gray-800">
+                <thead>
+                  <tr className="bg-[#f8f7fc] text-[10px] uppercase tracking-wide text-gray-500">
+                    {headings.map((heading, headingIndex) => (
+                      <th
+                        key={`${heading}-${headingIndex}`}
+                        className={`whitespace-nowrap px-3 py-2 text-left font-semibold ${
+                          headingIndex === 0 ? "sticky left-0 z-10 bg-[#f8f7fc] shadow-[4px_0_6px_-4px_rgba(15,23,42,0.25)]" : ""
+                        }`}
+                      >
+                        {heading}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {group.rows.map((row, index) => {
+                    const stripe = index % 2 === 1;
+                    const stickyBg = stripe ? "bg-[#fafafa]" : "bg-white";
+                    return (
+                      <tr key={`${row.name}-${index}`} className={`border-t border-[#f0f1f4] ${stickyBg}`}>
+                        <td className={`sticky left-0 z-10 whitespace-nowrap px-3 py-2 font-semibold text-gray-900 shadow-[4px_0_6px_-4px_rgba(15,23,42,0.18)] ${stickyBg}`} title={row.name}>
+                          {row.name}
+                        </td>
+                        <td className="whitespace-nowrap px-3 py-2">{row.region || "—"}</td>
+                        <td className="whitespace-nowrap px-3 py-2">{row.city || "—"}</td>
+                        <td className="whitespace-nowrap px-3 py-2">{row.user}</td>
+                        <td className="whitespace-nowrap px-3 py-2 text-gray-600">
+                          {formatWhen(basedOn === "created" ? row.createdAt : row.updatedAt)}
+                        </td>
+                        {columns.map((label) => {
+                          const value = detailValue(row, label);
+                          return (
+                            <td key={label} className="whitespace-nowrap px-3 py-2" title={value}>
+                              {value || <span className="text-gray-300">—</span>}
+                            </td>
+                          );
+                        })}
+                        {showImages && (
+                          <td className="whitespace-nowrap px-3 py-1.5">
+                            {row.images.length ? (
+                              <span className="inline-flex items-center gap-1">
+                                {row.images.map((src, imageIndex) => (
+                                  <a key={`${imageIndex}-${src}`} href={src} target="_blank" rel="noreferrer" title={`Image ${imageIndex + 1}`}>
+                                    <img src={src} alt={`Image ${imageIndex + 1}`} className="h-7 w-7 rounded-[4px] border border-[#e6e8ee] object-cover" />
+                                  </a>
+                                ))}
+                              </span>
+                            ) : (
+                              <span className="text-gray-300">—</span>
+                            )}
+                          </td>
+                        )}
+                        {showVideos && (
+                          <td className="whitespace-nowrap px-3 py-2">
+                            {row.videos.length ? (
+                              <span className="inline-flex items-center gap-2">
+                                {row.videos.map((src, videoIndex) => (
+                                  <a key={`${videoIndex}-${src}`} href={src} target="_blank" rel="noreferrer" className="font-medium text-[#6B5FCF] underline">
+                                    Video {videoIndex + 1}
+                                  </a>
+                                ))}
+                              </span>
+                            ) : (
+                              <span className="text-gray-300">—</span>
+                            )}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
+const EXCEL_SKIP = new Set(["Type", "Name", "Region", "City", "User", "Created On", "Block", "Images", "Videos"]);
+
+function excelFields(rows: ReportRow[]) {
+  const seen = new Set<string>();
+  const labels: string[] = [];
+  rows.forEach((row) => {
+    row.detailItems.forEach((item) => {
+      if (!item.label || EXCEL_SKIP.has(item.label) || seen.has(item.label)) return;
+      seen.add(item.label);
+      labels.push(item.label);
+    });
+  });
+  return labels;
+}
+
+function excelWidth(header: string, values: string[]) {
+  const longest = values.reduce((max, value) => Math.max(max, value.length), header.length);
+  return Math.min(34, Math.max(12, Math.min(longest, 28) + 2));
+}
+
+type ExcelCell = {
+  value?: string;
+  type?: "Formula";
+  fontWeight?: "bold";
+  fontSize?: number;
+  textColor?: string;
+  backgroundColor?: string;
+  align?: "left" | "center";
+  alignVertical?: "center";
+  height?: number;
+  borderStyle?: "thin";
+  borderColor?: string;
+  textDecoration?: { underline: true };
+};
+
+function excelText(value: string, zebra: boolean, header = false): ExcelCell {
+  return {
+    value: value || "",
+    fontWeight: header ? "bold" : undefined,
+    fontSize: header ? 11 : 10,
+    textColor: header ? "#FFFFFF" : "#1F2937",
+    backgroundColor: header ? "#6B5FCF" : zebra ? "#F6F7FB" : "#FFFFFF",
+    align: header ? "center" : "left",
+    alignVertical: "center",
+    height: header ? 24 : 18,
+    borderStyle: "thin",
+    borderColor: header ? "#5A4FBF" : "#E6E8EE",
+  };
+}
+
+function excelLink(url: string, label: string, zebra: boolean): ExcelCell {
+  const safeUrl = url.replace(/"/g, '""');
+  const safeLabel = label.replace(/"/g, '""');
+  return {
+    value: `=HYPERLINK("${safeUrl}","${safeLabel}")`,
+    type: "Formula",
+    fontSize: 10,
+    textColor: "#6B5FCF",
+    textDecoration: { underline: true },
+    backgroundColor: zebra ? "#F6F7FB" : "#FFFFFF",
+    align: "center",
+    alignVertical: "center",
+    height: 18,
+    borderStyle: "thin",
+    borderColor: "#E6E8EE",
+  };
+}
+
+function reportGroups(rows: ReportRow[]) {
+  const groups: { type: string; rows: ReportRow[] }[] = [];
+  rows.forEach((row) => {
+    const found = groups.find((group) => group.type === row.entityType);
+    if (found) found.rows.push(row);
+    else groups.push({ type: row.entityType, rows: [row] });
+  });
+  return groups;
+}
+
+function excelSheet(rows: ReportRow[]) {
+  const fields = excelFields(rows);
+  const imageCount = Math.max(0, ...rows.map((row) => row.images.length));
+  const videoCount = Math.max(0, ...rows.map((row) => row.videos.length));
+  const lead = ["Type", "Name", "Region", "City", "Block", "User", "Created On", "Updated On"];
+  const headers = [
+    ...lead,
+    ...fields,
+    ...Array.from({ length: imageCount }, (_, index) => `Image ${index + 1}`),
+    ...Array.from({ length: videoCount }, (_, index) => `Video ${index + 1}`),
+  ];
+  const plainRows = rows.map((row) => [
+    row.entityType,
+    row.name,
+    row.region,
+    row.city,
+    row.block,
+    row.user,
+    formatWhen(row.createdAt),
+    formatWhen(row.updatedAt),
+    ...fields.map((label) => detailValue(row, label)),
+    ...Array.from({ length: imageCount }, (_, index) => row.images[index] || ""),
+    ...Array.from({ length: videoCount }, (_, index) => row.videos[index] || ""),
+  ]);
+  const data = [
+    headers.map((header) => excelText(header, false, true)),
+    ...plainRows.map((line, rowIndex) => {
+      const zebra = rowIndex % 2 === 1;
+      return line.map((value, columnIndex) => {
+        const header = headers[columnIndex];
+        const imageMatch = /^Image (\d+)$/.exec(header);
+        const videoMatch = /^Video (\d+)$/.exec(header);
+        if ((imageMatch || videoMatch) && value) return excelLink(value, header, zebra);
+        return excelText(value, zebra);
+      });
+    }),
+  ];
+  const columns = headers.map((header, index) => ({
+    width: /^Image |^Video /.test(header) ? 16 : excelWidth(header, plainRows.map((line) => line[index] || "")),
+  }));
+  return { headers, plainRows, data, columns };
+}
+
+function csvCell(value: string) {
+  return `"${String(value ?? "").replace(/"/g, '""')}"`;
+}
+
+function reportCsv(rows: ReportRow[]) {
+  const blocks = reportGroups(rows).map((group) => {
+    const built = excelSheet(group.rows);
+    const title = csvCell(`${group.type} (${group.rows.length})`);
+    const header = built.headers.map(csvCell).join(",");
+    const body = built.plainRows.map((line) => line.map((cell) => csvCell(cell)).join(",")).join("\r\n");
+    return `${title}\r\n${header}\r\n${body}`;
+  });
+  return `\uFEFF${blocks.join("\r\n\r\n")}\r\n`;
+}
+
+type PdfValue = string | { text: string; url: string };
+
+function pdfTable(rows: ReportRow[]) {
+  const fields = excelFields(rows);
+  const imageCount = Math.max(0, ...rows.map((row) => row.images.length));
+  const videoCount = Math.max(0, ...rows.map((row) => row.videos.length));
+  const headers = [
+    "Name",
+    "Region",
+    "City",
+    "Block",
+    "User",
+    "Created",
+    ...fields,
+    ...Array.from({ length: imageCount }, (_, index) => `Image ${index + 1}`),
+    ...Array.from({ length: videoCount }, (_, index) => `Video ${index + 1}`),
+  ];
+  const body: PdfValue[][] = rows.map((row) => [
+    row.name || "—",
+    row.region || "—",
+    row.city || "—",
+    row.block || "—",
+    row.user || "—",
+    formatWhen(row.createdAt) || "—",
+    ...fields.map((label) => detailValue(row, label) || "—"),
+    ...Array.from({ length: imageCount }, (_, index) => (row.images[index] ? { text: `Image ${index + 1}`, url: row.images[index] } : "—")),
+    ...Array.from({ length: videoCount }, (_, index) => (row.videos[index] ? { text: `Video ${index + 1}`, url: row.videos[index] } : "—")),
+  ]);
+  return { headers, body };
+}
+
+function pdfText(value: PdfValue) {
+  return typeof value === "string" ? value : value.text;
+}
+
+async function saveReportPdf(rows: ReportRow[], fileName: string, subtitle: string) {
+  const { jsPDF } = await import("jspdf");
+  const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  const margin = 28;
+  const contentWidth = pageWidth - margin * 2;
+  const bottom = pageHeight - 34;
+  let y = 0;
+
+  const rgb = (hex: string) => {
+    const color = parseInt(hex.slice(1), 16);
+    return [(color >> 16) & 255, (color >> 8) & 255, color & 255] as const;
+  };
+  const fill = (hex: string) => doc.setFillColor(...rgb(hex));
+  const ink = (hex: string) => doc.setTextColor(...rgb(hex));
+
+  const paintBanner = () => {
+    fill("#6B5FCF");
+    doc.rect(0, 0, pageWidth, 46, "F");
+    ink("#FFFFFF");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(16);
+    doc.text("Export Report", margin, 22);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    doc.text(subtitle, margin, 36);
+    y = 62;
+  };
+
+  const nextPage = () => {
+    doc.addPage();
+    y = margin;
+  };
+
+  const fit = (value: string, width: number) => {
+    const text = value || "—";
+    if (doc.getTextWidth(text) <= width - 8) return text;
+    let cut = text;
+    while (cut.length > 1 && doc.getTextWidth(`${cut}…`) > width - 8) cut = cut.slice(0, -1);
+    return `${cut}…`;
+  };
+
+  const columnWidths = (headers: string[], body: PdfValue[][]) => {
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7);
+    const preferred = headers.map((header, index) => {
+      if (/^Image |^Video /.test(header)) return 48;
+      const longest = [header, ...body.map((line) => pdfText(line[index]))].reduce((max, value) => Math.max(max, value.length), 0);
+      return Math.min(108, Math.max(header.length > 14 ? 62 : 44, longest * 3.6 + 12));
+    });
+    const sum = preferred.reduce((total, width) => total + width, 0);
+    if (sum <= contentWidth) {
+      const extra = (contentWidth - sum) / preferred.length;
+      return preferred.map((width) => width + extra);
+    }
+    const scaled = preferred.map((width) => width * (contentWidth / sum));
+    const scaledSum = scaled.reduce((total, width) => total + width, 0);
+    return scaled.map((width) => (width * contentWidth) / scaledSum);
+  };
+
+  const drawHead = (headers: string[], widths: number[]) => {
+    let x = margin;
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7);
+    headers.forEach((header, index) => {
+      const width = widths[index];
+      fill("#6B5FCF");
+      doc.setDrawColor(90, 79, 191);
+      doc.setLineWidth(0.4);
+      doc.rect(x, y, width, 18, "FD");
+      ink("#FFFFFF");
+      doc.text(fit(header, width), x + 4, y + 12);
+      x += width;
+    });
+    y += 18;
+  };
+
+  paintBanner();
+  reportGroups(rows).forEach((group) => {
+    const { headers, body } = pdfTable(group.rows);
+    const widths = columnWidths(headers, body);
+    if (y + 52 > bottom) nextPage();
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(11);
+    ink("#1F2937");
+    const title = group.type;
+    doc.text(title, margin, y + 12);
+    const titleWidth = doc.getTextWidth(title);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(9);
+    ink("#6B5FCF");
+    doc.text(`${group.rows.length} record${group.rows.length === 1 ? "" : "s"}`, margin + titleWidth + 10, y + 12);
+    y += 20;
+    drawHead(headers, widths);
+    body.forEach((line, rowIndex) => {
+      if (y + 16 > bottom) {
+        nextPage();
+        drawHead(headers, widths);
+      }
+      let x = margin;
+      const stripe = rowIndex % 2 === 1 ? "#F6F7FB" : "#FFFFFF";
+      line.forEach((value, index) => {
+        const width = widths[index];
+        const linked = typeof value !== "string";
+        fill(stripe);
+        doc.setDrawColor(230, 232, 238);
+        doc.setLineWidth(0.3);
+        doc.rect(x, y, width, 16, "FD");
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        ink(linked ? "#6B5FCF" : "#1F2937");
+        const shown = fit(pdfText(value), width);
+        doc.text(shown, x + 4, y + 11);
+        if (linked) {
+          const textWidth = doc.getTextWidth(shown);
+          doc.setDrawColor(107, 95, 207);
+          doc.setLineWidth(0.4);
+          doc.line(x + 4, y + 12.5, x + 4 + textWidth, y + 12.5);
+          doc.link(x, y, width, 16, { url: value.url });
+        }
+        x += width;
+      });
+      y += 16;
+    });
+    y += 16;
+  });
+
+  const total = doc.getNumberOfPages();
+  for (let page = 1; page <= total; page += 1) {
+    doc.setPage(page);
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8);
+    ink("#9CA3AF");
+    doc.text(subtitle, margin, pageHeight - 16);
+    doc.text(`${page} / ${total}`, pageWidth - margin, pageHeight - 16, { align: "right" });
+  }
+  doc.save(fileName);
 }
 
 export default function RowReportPopup({ onClose }: { onClose: () => void }) {
@@ -760,34 +1402,6 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
 
   const generate = async (rows: ReportRow[], format: ReportFormat) => {
     if (!rows.length || exporting) return;
-    const headers = [
-      "Entity Type",
-      "Name",
-      "Region",
-      "City",
-      "Block",
-      "User",
-      "Created On",
-      "Updated On",
-      "Lat",
-      "Long",
-      "Accuracy",
-      "Details",
-    ];
-    const body = rows.map((row) => [
-      row.entityType,
-      row.name,
-      row.region,
-      row.city,
-      row.block,
-      row.user,
-      formatWhen(row.createdAt),
-      formatWhen(row.updatedAt),
-      row.latitude,
-      row.longitude,
-      row.accuracy == null ? "" : String(row.accuracy),
-      row.details,
-    ]);
     const region = (selectedRegion?.name || "All").replace(/\s+/g, "_");
     const base = `Row_Report_${region}_${formatDay(range.from)}_${formatDay(range.to)}`;
     try {
@@ -795,14 +1409,22 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
       setFormatFor(null);
       if (format === "xlsx") {
         const writeExcelFile = (await import("write-excel-file/browser")).default;
-        await writeExcelFile([headers, ...body], { sheet: "Row Report" }).toFile(`${base}.xlsx`);
+        const groups = reportGroups(rows);
+        const sheets = groups.map((group) => {
+          const built = excelSheet(group.rows);
+          return {
+            data: built.data,
+            sheet: (groups.length === 1 ? "Row Report" : group.type).slice(0, 31),
+            columns: built.columns,
+            stickyRowsCount: 1,
+            stickyColumnsCount: 2,
+          };
+        });
+        await writeExcelFile(sheets).toFile(`${base}.xlsx`);
         return;
       }
       if (format === "csv") {
-        const csv = [headers, ...body]
-          .map((line) => line.map((cell) => `"${String(cell ?? "").replace(/"/g, '""')}"`).join(","))
-          .join("\n");
-        saveTextFile(csv, `${base}.csv`, "text/csv;charset=utf-8");
+        saveTextFile(reportCsv(rows), `${base}.csv`, "text/csv;charset=utf-8");
         return;
       }
       if (format === "kml") {
@@ -825,29 +1447,7 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
         saveBlob(new Blob([bytes], { type: "application/zip" }), `${base}.zip`);
         return;
       }
-      const { jsPDF } = await import("jspdf");
-      const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
-      const columns = [90, 90, 80, 80, 70, 70, 90, 90, 55, 55, 50, 120];
-      let y = 36;
-      doc.setFontSize(12);
-      doc.text("Export Report", 28, 24);
-      doc.setFontSize(7);
-      const drawRow = (cells: string[], bold: boolean) => {
-        if (y > 540) {
-          doc.addPage();
-          y = 28;
-        }
-        let x = 28;
-        doc.setFont("helvetica", bold ? "bold" : "normal");
-        cells.forEach((cell, index) => {
-          doc.text(String(cell || "—").slice(0, 22), x, y, { maxWidth: columns[index] - 6 });
-          x += columns[index];
-        });
-        y += 14;
-      };
-      drawRow(headers, true);
-      body.forEach((line) => drawRow(line, false));
-      doc.save(`${base}.pdf`);
+      await saveReportPdf(rows, `${base}.pdf`, `${selectedRegion?.name || "All regions"}   ·   ${formatDay(range.from)} – ${formatDay(range.to)}   ·   ${rows.length} records`);
     } catch (error) {
       console.error("Row report export failed:", error);
       showErrorToast("Couldn't generate the report.");
@@ -870,7 +1470,7 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
         ref={panelRef}
         tabIndex={-1}
         className="report-drawer absolute bottom-0 right-0 z-10 flex flex-col border-l border-[#e6e8ee] bg-white shadow-2xl outline-none transition-[width] duration-200"
-        style={{ top: 0, width: step === 1 ? "min(420px, 100vw)" : "min(800px, 100vw)" }}
+        style={{ top: 0, width: step === 1 ? "min(420px, 100vw)" : "min(1180px, 100vw)" }}
         role="dialog"
         aria-label="Export Report"
       >
@@ -1082,32 +1682,7 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
                     : "No survey records were loaded."}
                 </p>
               ) : (
-                <div className="overflow-hidden rounded-[6px] border border-[#e6e8ee]">
-                  <table className="w-full text-[12px] text-black">
-                    <thead className="bg-[#f6f7f9] text-black">
-                      <tr>
-                        {["Type", "Name", "Region", "City", "User", "Created On", "Details"].map((heading) => (
-                          <th key={heading} className="px-2 py-2 text-left font-medium">
-                            {heading}
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pageRows.map((row, index) => (
-                        <tr key={`${row.entityType}-${row.name}-${index}`} className="border-t border-gray-100">
-                          <td className="whitespace-nowrap px-2 py-2">{row.entityType}</td>
-                          <td className="max-w-[140px] truncate px-2 py-2 font-medium" title={row.name}>{row.name}</td>
-                          <td className="whitespace-nowrap px-2 py-2">{row.region || "—"}</td>
-                          <td className="whitespace-nowrap px-2 py-2">{row.city || "—"}</td>
-                          <td className="whitespace-nowrap px-2 py-2">{row.user}</td>
-                          <td className="whitespace-nowrap px-2 py-2">{formatWhen(basedOn === "created" ? row.createdAt : row.updatedAt)}</td>
-                          <td className="max-w-[180px] truncate px-2 py-2" title={row.details || ""}>{row.details || "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                <ReportTables rows={pageRows} basedOn={basedOn} />
               )}
 
               {visible.length > PAGE_SIZE && (

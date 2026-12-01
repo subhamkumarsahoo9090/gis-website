@@ -10,6 +10,8 @@ export type ReportPoint = {
   longitude: string;
   accuracy: string;
   details: string;
+  images: string[];
+  videos: string[];
 };
 
 type Located = ReportPoint & { lat: number; lng: number };
@@ -25,8 +27,45 @@ const FIELDS: { name: string; length: number; pick: (row: Located) => string }[]
   { name: "LAT", length: 24, pick: (row) => row.latitude },
   { name: "LON", length: 24, pick: (row) => row.longitude },
   { name: "ACCURACY", length: 24, pick: (row) => row.accuracy },
-  { name: "DETAILS", length: 80, pick: (row) => row.details },
 ];
+
+const DBF_TEXT = 254;
+
+function slices(value: string): string[] {
+  if (!value) return [];
+  const parts: string[] = [];
+  for (let index = 0; index < value.length; index += DBF_TEXT) parts.push(value.slice(index, index + DBF_TEXT));
+  return parts;
+}
+
+function attributeFields(rows: Located[]) {
+  const detailSlots = Math.min(24, Math.max(1, ...rows.map((row) => Math.max(1, slices(row.details).length))));
+  const imageSlots = Math.min(30, Math.max(0, ...rows.map((row) => (row.images || []).length)));
+  const videoSlots = Math.min(15, Math.max(0, ...rows.map((row) => (row.videos || []).length)));
+  const fields = [...FIELDS];
+  for (let index = 0; index < detailSlots; index += 1) {
+    fields.push({
+      name: `DET${String(index + 1).padStart(2, "0")}`,
+      length: DBF_TEXT,
+      pick: (row) => slices(row.details)[index] || "",
+    });
+  }
+  for (let index = 0; index < imageSlots; index += 1) {
+    fields.push({
+      name: `IMG${String(index + 1).padStart(2, "0")}`,
+      length: DBF_TEXT,
+      pick: (row) => (row.images || [])[index] || "",
+    });
+  }
+  for (let index = 0; index < videoSlots; index += 1) {
+    fields.push({
+      name: `VID${String(index + 1).padStart(2, "0")}`,
+      length: DBF_TEXT,
+      pick: (row) => (row.videos || [])[index] || "",
+    });
+  }
+  return fields;
+}
 
 function xml(value: string) {
   return value
@@ -64,7 +103,9 @@ export function buildKml(rows: ReportPoint[], name: string): string | null {
         `Lat: ${row.latitude}`,
         `Long: ${row.longitude}`,
         row.accuracy && `Accuracy: ${row.accuracy}`,
-        row.details && `Details: ${row.details}`,
+        row.details && row.details,
+        ...(row.images || []).map((url, index) => `Image ${index + 1}: ${url}`),
+        ...(row.videos || []).map((url, index) => `Video ${index + 1}: ${url}`),
       ].filter(Boolean);
       return `    <Placemark>
       <name>${xml(row.name || row.entityType || "Record")}</name>
@@ -94,8 +135,9 @@ function fit(value: string, length: number) {
 }
 
 function buildDbf(rows: Located[]) {
-  const headerLength = 32 + FIELDS.length * 32 + 1;
-  const recordLength = 1 + FIELDS.reduce((sum, field) => sum + field.length, 0);
+  const fields = attributeFields(rows);
+  const headerLength = 32 + fields.length * 32 + 1;
+  const recordLength = 1 + fields.reduce((sum, field) => sum + field.length, 0);
   const bytes = new Uint8Array(headerLength + rows.length * recordLength + 1);
   const view = new DataView(bytes.buffer);
   const now = new Date();
@@ -106,7 +148,7 @@ function buildDbf(rows: Located[]) {
   view.setUint32(4, rows.length, true);
   view.setUint16(8, headerLength, true);
   view.setUint16(10, recordLength, true);
-  FIELDS.forEach((field, index) => {
+  fields.forEach((field, index) => {
     const offset = 32 + index * 32;
     const name = new TextEncoder().encode(field.name);
     bytes.set(name.subarray(0, 11), offset);
@@ -118,7 +160,7 @@ function buildDbf(rows: Located[]) {
     const offset = headerLength + index * recordLength;
     bytes[offset] = 0x20;
     let cursor = offset + 1;
-    FIELDS.forEach((field) => {
+    fields.forEach((field) => {
       bytes.set(fit(field.pick(row), field.length), cursor);
       cursor += field.length;
     });

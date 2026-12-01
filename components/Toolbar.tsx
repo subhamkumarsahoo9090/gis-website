@@ -2,41 +2,10 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import SidebarDrawer from "./SidebarDrawer";
-import NetworkLibrarySidebar from "./NetworkLibrarySidebar";
 import { ExternalDataPanel } from "./ExternalDataPanel";
 import { setExternalPanelOpen, useExternalData } from "@/lib/externalData";
-import {
-  MapPin,
-  Navigation,
-  Layers,
-  Ruler,
-  Download,
-  Share2,
-  Settings,
-  Printer,
-  History,
-  Table as TableIcon,
-  UploadCloud,
-  Box,
-  Filter,
-  Sun,
-  Maximize,
-  HelpCircle,
-  Menu,
-  LucideIcon,
-  NotepadText,
-  SquareKanban,
-  Lightbulb,
-  Info,
-  CalendarRange
-} from "lucide-react";
-import { PiNotebookDuotone } from "react-icons/pi";
+import { LucideIcon, NotepadText, SquareKanban } from "lucide-react";
 import RowReportPopup from "./RowReportPopup";
-import {  FaRoute } from "react-icons/fa6";
-import { TbBuildingSkyscraper, TbRainbow } from "react-icons/tb";
-import { TiExportOutline } from "react-icons/ti";
-import { GrInherit } from "react-icons/gr";
 
 interface TipStyle {
   top: number;
@@ -135,11 +104,10 @@ interface ToolbarGroupProps {
   active?: boolean;
 }
 
-const ToolbarGroup = ({ 
-  mainIcon: MainIcon, 
-  title, 
-  subActions = [], 
-  colorClass = "indigo",
+const ToolbarGroup = ({
+  mainIcon: MainIcon,
+  title,
+  subActions = [],
   onClick,
   active = false,
 }: ToolbarGroupProps) => {
@@ -147,15 +115,6 @@ const ToolbarGroup = ({
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const isDropdown = subActions.length > 0;
-
-  // Colors mapping for dynamic themes
-  const themes = {
-    indigo: "text-indigo-600 bg-indigo-50 border-indigo-100 hover:from-indigo-50 hover:to-purple-50",
-    purple: "text-purple-600 bg-purple-50 border-purple-100 hover:from-purple-50 hover:to-pink-50",
-    blue: "text-blue-600 bg-blue-50 border-blue-100 hover:from-blue-50 hover:to-cyan-50",
-  };
-
-  const activeTheme = themes[colorClass] || themes.indigo;
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -235,33 +194,9 @@ interface ToolbarProps {
 
 export function Toolbar({ onToggleSidebar }: ToolbarProps) {
   const [showRowReport, setShowRowReport] = useState(false);
-  const [showNELibrary, setShowNELibrary] = useState(false);
   const { panelOpen } = useExternalData();
-  const [bufferRadius, setBufferRadius] = useState(50);
 
   const iconData: IconDataItem[] = [
-    {
-      id: "Tracker",
-      title: "Location Tracker",
-      icon: <FaRoute size={20} />, 
-      subActions: []
-    },
-{
-      id: "print",
-      title: "Print",
-      icon: <Printer size={20} />, 
-      subActions: []
-    },
-
-
-    {
-      id: "Planing",
-      title: "Network Planning",
-      icon: <TbRainbow size={20} />, 
-      subActions: []
-    },
-
-
     {
       id: "row",
       title: "Row Report",
@@ -270,74 +205,12 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
       onClick: () => setShowRowReport(true),
     },
     {
-      id: "row",
-      title: "BOM/BOQ Report",
-      icon: <PiNotebookDuotone  size={20} />, 
-      subActions: []
-    },
- {
       id: "external data view",
       title: "External Data View",
       icon: <SquareKanban size={20} />,
       subActions: [],
       active: panelOpen,
       onClick: () => setExternalPanelOpen(!panelOpen),
-    },
-
- {
-      id: "upload",
-      title: "Upload",
-      icon: <UploadCloud size={20} />, 
-      subActions: []
-    },
- {
-      id: "Building",
-      title: "Building Survey",
-      icon: <TbBuildingSkyscraper size={20} />, 
-      subActions: []
-    },
- {
-      id: "Export",
-      title: "Export",
-      icon: <TiExportOutline size={20} />, 
-      subActions: []
-    },
- {
-      id: "Wireline Tools",
-      title: "Wireline Tools",
-      icon: <GrInherit size={20} />, 
-      subActions: []
-    },
- {
-      id: "Smart Planer",
-      title: "Smart Planner",
-      icon: <Lightbulb size={20} />, 
-      subActions: []
-    },
- {
-      id: "toggle layers",
-      title: "Toggle Layers",
-      icon: <Layers  size={20} />, 
-      subActions: [],
-      onClick: onToggleSidebar,
-    },
- {
-      id: "Information",
-      title: "Information",
-      icon: <Info size={20} />, 
-      subActions: []
-    },
-    {
-      id: "NE Library",
-      title: "NE Library",
-      icon: <CalendarRange size={20} onClick={() => setShowNELibrary(true)} />, 
-      subActions: [
-        {
-          icon: CalendarRange,
-          label: "Open NE Library",
-          onClick: () => setShowNELibrary(true)
-        }
-      ]
     },
   ];
 
@@ -361,14 +234,6 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
       <ExternalDataPanel open={panelOpen} onClose={() => setExternalPanelOpen(false)} />
 
       {showRowReport && <RowReportPopup onClose={() => setShowRowReport(false)} />}
-
-      <SidebarDrawer isOpen={showNELibrary} onClose={() => setShowNELibrary(false)}>
-        <NetworkLibrarySidebar
-          bufferRadius={bufferRadius}
-          onBufferRadiusChange={setBufferRadius}
-          setShowNELibrary={setShowNELibrary}
-        />
-      </SidebarDrawer>
     </>
   );
 }
