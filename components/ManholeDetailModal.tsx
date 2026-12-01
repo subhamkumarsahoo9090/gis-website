@@ -142,6 +142,8 @@ setManholeUpdateFlag(!manholeUpdateFlag);
       tag="Manhole"
       subtitle={isEditing ? "Update manhole specifications" : "View manhole specifications, location and media"}
       onClose={onClose}
+      record={manhole}
+      fileName={`manhole-${manhole.pit?.name || manhole._id || "export"}`}
       onModify={activeTab === "details" ? () => { setActiveTab("edit"); setIsEditing(true); } : undefined}
     >
       {activeTab === "details" ? (

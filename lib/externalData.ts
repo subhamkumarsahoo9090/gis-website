@@ -211,7 +211,7 @@ async function migrateLocalFiles(files: ExternalFile[]) {
 function needsIconRefresh(file: ExternalFile) {
   if (!/\.(kmz|zip|rar)$/i.test(file.fileName)) return false;
   const points = file.features.filter((feature) => feature.kind === "point" && feature.iconHref);
-  if (!points.length) return true;
+  if (!points.length) return false;
   const icons = file.icons || {};
   return points.some((feature) => feature.iconHref && !icons[feature.iconHref]);
 }
@@ -227,7 +227,7 @@ async function sourceBlob(file: ExternalFile): Promise<Blob | null> {
     }
   }
   try {
-    const response = await api.get(API_ROUTES.EXTERNAL_LAYER_FILE(file.id), { responseType: "blob", timeout: 120000 });
+    const response = await api.get(API_ROUTES.EXTERNAL_LAYER_FILE(file.id), { responseType: "blob" });
     return response.data as Blob;
   } catch {
     return null;
@@ -264,7 +264,7 @@ async function enrichFiles(files: ExternalFile[]) {
 
 async function load() {
   try {
-    const response = await api.get(API_ROUTES.EXTERNAL_LAYERS, { timeout: 60000 });
+    const response = await api.get(API_ROUTES.EXTERNAL_LAYERS);
     const files = await migrateLocalFiles((response.data.data || []).map(fromApi));
     files.sort((a, b) => b.uploadedAt - a.uploadedAt);
     commit({ files, ready: true });
@@ -435,7 +435,7 @@ export async function downloadExternalFile(id: string) {
     }
   }
   try {
-    const response = await api.get(API_ROUTES.EXTERNAL_LAYER_FILE(id), { responseType: "blob", timeout: 60000 });
+    const response = await api.get(API_ROUTES.EXTERNAL_LAYER_FILE(id), { responseType: "blob" });
     const type = String(response.headers?.["content-type"] || response.data?.type || "");
     const name = /kml|xml/i.test(type) ? `${file.fileName.replace(/\.[^.]+$/, "")}.kml` : file.fileName;
     saveDownload(response.data, name);

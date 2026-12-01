@@ -267,6 +267,8 @@ export function BlowingDetailModal({ blowingManhole, isOpen, onClose, onSave }: 
       tag="Blowing"
       subtitle={isEditing ? "Update blowing manhole specifications" : "View blowing manhole specifications, location and media"}
       onClose={onClose}
+      record={blowingManhole}
+      fileName={`blowing-${blowingManhole.name || blowingManhole._id || "export"}`}
       onModify={activeTab === "details" ? () => { setActiveTab("edit"); setIsEditing(true); } : undefined}
     >
       {activeTab === "details" ? (

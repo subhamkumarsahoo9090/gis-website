@@ -130,6 +130,8 @@ export function CouplerDetailModal({ coupler, isOpen, onClose, onSave }: Coupler
       tag="Coupler"
       subtitle={isEditing ? "Update coupler specifications" : "View coupler specifications, location and media"}
       onClose={onClose}
+      record={coupler}
+      fileName={`coupler-${coupler.pit?.name || coupler._id || "export"}`}
       onModify={activeTab === "details" ? () => { setActiveTab("edit"); setIsEditing(true); } : undefined}
     >
       {activeTab === "details" ? (

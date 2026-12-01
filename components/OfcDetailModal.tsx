@@ -74,6 +74,8 @@ const {ofcUpdateFlag,setOfcUpdateFlag}=useAuth();
       tag="OFC"
       subtitle={isEditing ? "Update OFC specifications" : "View OFC specifications, readings and media"}
       onClose={onClose}
+      record={ofc}
+      fileName={`ofc-${ofc.name || ofc._id || "export"}`}
       onModify={activeTab === "details" ? () => { setActiveTab("edit"); setIsEditing(true); } : undefined}
     >
       {activeTab === "details" ? (

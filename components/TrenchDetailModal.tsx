@@ -143,6 +143,8 @@ const {trenchUpdateFlag,setTrenchUpdateFlag}=useAuth();
       tag="Trench"
       subtitle={isEditing ? "Update trench specifications" : "View trench specifications, depth profile, pits and media"}
       onClose={onClose}
+      record={trench}
+      fileName={`trench-${trench.name || trench._id || "export"}`}
       onModify={activeTab === "details" ? () => { setActiveTab("edit"); setIsEditing(true); } : undefined}
     >
       {activeTab === "details" ? (

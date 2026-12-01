@@ -97,7 +97,6 @@ const AddRegionPopup = () => {
   const [rings, setRings] = useState<Ring[]>([]);
   const [loadingRings, setLoadingRings] = useState(false);
   const [ringName, setRingName] = useState("");
-  const [ringGps, setRingGps] = useState("");
   const [savingRing, setSavingRing] = useState(false);
   const [selectedRingId, setSelectedRingId] = useState("");
   const [gpName, setGpName] = useState("");
@@ -132,10 +131,8 @@ const AddRegionPopup = () => {
     if (!ringName.trim() || !ringBlockId || savingRing) return;
     setSavingRing(true);
     try {
-      const gpNames = ringGps.split(",").map((gp) => gp.trim()).filter(Boolean);
-      const response = await regionService.createRing({ name: ringName.trim(), blockId: ringBlockId, gpNames });
+      const response = await regionService.createRing({ name: ringName.trim(), blockId: ringBlockId });
       setRingName("");
-      setRingGps("");
       const ring = createdRecord(response);
       if (ring) setRings((prev) => [...prev, ring].sort((a, b) => a.name.localeCompare(b.name)));
     } catch (error) {
@@ -461,7 +458,7 @@ const AddRegionPopup = () => {
     region: { title: "Add state", hint: "Type a name and pick the matching state. If it isn't in the list, you can create your own." },
     province: { title: "Add district", hint: "Choose a state, then pick one or more districts. Save adds every district you selected." },
     block: { title: "Add block", hint: "Search for a district, or create the district and its state without leaving this form." },
-    ring: { title: "Add ring", hint: "Create a ring inside a block. You can list its GPs now or add them later." },
+    ring: { title: "Add ring", hint: "Create a ring inside a block. Add its GPs from the GP tab." },
     gp: { title: "Add GP", hint: "Add a gram panchayat to a ring." },
     location: { title: "Add location", hint: "Add a location with coordinates." },
   } as const;
@@ -861,7 +858,7 @@ const AddRegionPopup = () => {
           </section>
 
           <section className={activeSection === "ring" ? "block" : "hidden"}>
-            <div className="p-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.3fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
+            <div className="p-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
               <label className="block">
                 <span className="block text-xs font-medium text-gray-600 mb-1">Block</span>
                 <select
@@ -884,17 +881,6 @@ const AddRegionPopup = () => {
                   value={ringName}
                   onChange={(e) => setRingName(e.target.value)}
                   placeholder="Enter ring name"
-                  className={fieldClass}
-                />
-              </label>
-              <label className="block">
-                <span className="block text-xs font-medium text-gray-600 mb-1">
-                  GPs <span className="text-gray-400 font-normal">(optional, comma separated)</span>
-                </span>
-                <input
-                  value={ringGps}
-                  onChange={(e) => setRingGps(e.target.value)}
-                  placeholder="e.g. Bisrakh, Haibatpur"
                   className={fieldClass}
                 />
               </label>

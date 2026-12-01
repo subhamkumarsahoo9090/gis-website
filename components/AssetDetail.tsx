@@ -5,6 +5,7 @@ import { Check, Copy, ExternalLink } from "lucide-react";
 import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
 import { SpecCards } from "./DetailBits";
+import { DetailActionBar } from "./RecordDownloadButton";
 import { MapPopupCard } from "./MapPopupCard";
 import { collectMedia } from "@/lib/media";
 import { coordPair, fullDecimal, latText, lngText, markerPosition } from "@/lib/coord";
@@ -282,6 +283,7 @@ export function AssetDetailDrawer({ view, onClose }: { view: AssetView; onClose:
           <StoredRecord data={view.record} exclude={view.exclude} />
           <MediaGallery images={view.images} videos={view.videos} title={`${view.title} media`} />
         </div>
+        <DetailActionBar record={view.record} fileName={`${view.tag}-${view.title || "export"}`} />
       </div>
     </div>
   );

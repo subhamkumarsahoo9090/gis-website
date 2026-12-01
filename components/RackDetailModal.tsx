@@ -6,6 +6,7 @@ import type { Rack } from "@/services/rack.service";
 import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
 import { SpecCards } from "./DetailBits";
+import { DetailActionBar } from "./RecordDownloadButton";
 import { collectMedia } from "@/lib/media";
 import { coordPair, fullDecimal, latText, lngText } from "@/lib/coord";
 
@@ -136,6 +137,7 @@ export function RackDetailModal({ rack, onClose }: RackDetailModalProps) {
 
           <MediaGallery images={collectMedia(rack).images} videos={collectMedia(rack).videos} title={`${rack.rackType} rack media`} />
         </div>
+        <DetailActionBar record={rack} fileName={`rack-${rack.rackType || rack._id || "export"}`} />
       </div>
     </div>
   );

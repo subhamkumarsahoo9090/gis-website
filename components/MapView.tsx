@@ -2,6 +2,7 @@
 
 import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline, LayersControl } from "react-leaflet";
 import { useState, useEffect, useMemo, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import "leaflet/dist/leaflet.css";
 import L from "leaflet";
@@ -346,6 +347,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
   const [selectedTrench, setSelectedTrench] = useState<any>(null);
   const [selectedTrenchPit, setSelectedTrenchPit] = useState<any>(null);
   const [showTrenchDetailModal, setShowTrenchDetailModal] = useState(false);
+  const router = useRouter();
   const [showTrenchDetailModal1, setShowTrenchDetailModal1] = useState(false);
   const [selectedCoupler, setSelectedCoupler] = useState<any>(null);
   const [showCouplerDetailModal, setShowCouplerDetailModal] = useState(false);
@@ -440,6 +442,10 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
   const handleTrenchMoreClick = (trench: any) => {
     setSelectedTrench(trench);
     setShowTrenchDetailModal(true);
+  };
+  const handleTrenchGraph = (trench: any) => {
+    if (!trench?._id) return;
+    router.push(`/trench/${trench._id}/depth`);
   };
   const handleTrenchMoreClick1 = (pit: any) => {
     setSelectedTrenchPit(pit);
@@ -802,7 +808,11 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                   }}
                 >
                   <Popup maxWidth={320}>
-                    <TrenchLineSummaryPopup trench={trench} onMoreClick={handleTrenchMoreClick} />
+                    <TrenchLineSummaryPopup
+                      trench={trench}
+                      onMoreClick={handleTrenchMoreClick}
+                      onGraph={handleTrenchGraph}
+                    />
                   </Popup>
                 </Polyline>
               )}

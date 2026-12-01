@@ -15,7 +15,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <Sidebar isOpen={isSidebarOpen} />
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
           <Toolbar onToggleSidebar={() => setIsSidebarOpen((open) => !open)} />
-          <main className="flex-1 overflow-y-auto bg-[#f6f7f9]">
+          <main className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-[#f6f7f9]">
             {children}
           </main>
         </div>

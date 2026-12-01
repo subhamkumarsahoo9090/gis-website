@@ -197,6 +197,8 @@ export function PitCoordinateDetailModal({
           : "View depth specifications, location, trench and media"
       }
       onClose={onClose}
+      record={pitCoordinate}
+      fileName={`depth-${pitCoordinate.name || pitCoordinate._id || "export"}`}
       onModify={
         activeTab === "details"
           ? () => {

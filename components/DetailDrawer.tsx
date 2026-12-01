@@ -1,6 +1,7 @@
 "use client";
 
 import { ReactNode, useEffect, useRef } from "react";
+import { DetailActionBar } from "./RecordDownloadButton";
 
 interface DetailDrawerProps {
   title: string;
@@ -9,10 +10,12 @@ interface DetailDrawerProps {
   onClose: () => void;
   children: ReactNode;
   onModify?: () => void;
+  record?: any;
+  fileName?: string;
 }
 
 /** Right-side details panel used by Pit and every other asset. */
-export function DetailDrawer({ title, tag, subtitle, onClose, children, onModify }: DetailDrawerProps) {
+export function DetailDrawer({ title, tag, subtitle, onClose, children, onModify, record, fileName }: DetailDrawerProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     panelRef.current?.focus({ preventScroll: true });
@@ -71,17 +74,7 @@ export function DetailDrawer({ title, tag, subtitle, onClose, children, onModify
 
         <div className="flex-1 overflow-y-auto p-4">{children}</div>
 
-        {onModify && (
-          <div className="px-4 py-2.5 border-t border-[#eef0f3] bg-[#f6f7f9] flex items-center justify-end">
-            <button
-              type="button"
-              onClick={onModify}
-              className="h-9 px-4 text-sm font-semibold rounded-[6px] text-white bg-gradient-to-r from-[#6B5FCF] to-indigo-500 shadow-md shadow-indigo-200 hover:from-[#5a4fbf] hover:to-indigo-600 transition-all duration-200"
-            >
-              Modify Details
-            </button>
-          </div>
-        )}
+        <DetailActionBar record={record} fileName={fileName} onModify={onModify} />
       </div>
     </div>
   );

@@ -1,13 +1,5 @@
 "use client";
 
-export const POPUP_FORMATS = [
-  { format: "json", label: "JSON" },
-  { format: "csv", label: "CSV" },
-  { format: "excel", label: "Excel" },
-  { format: "pdf", label: "PDF" },
-  { format: "shp", label: "SHP" },
-];
-
 interface MapPopupCardProps {
   title: string;
   tag: string;
@@ -16,21 +8,13 @@ interface MapPopupCardProps {
   captionTone?: "ok" | "alert";
   rows: Array<[string, string]>;
   onView?: () => void;
-  download?: {
-    busy: boolean;
-    open: boolean;
-    onToggle: () => void;
-    onClose: () => void;
-    onPick: (format: string) => void;
-    formats?: Array<{ format: string; label: string }>;
-  };
+  onGraph?: () => void;
 }
 
 /** Map marker popup. Same shell as Pit; only the rows change per module. */
-export function MapPopupCard({ title, tag, caption, captionTone, rows, onView, download }: MapPopupCardProps) {
+export function MapPopupCard({ title, tag, caption, captionTone, rows, onView, onGraph }: MapPopupCardProps) {
   const captionClass =
     captionTone === "alert" ? "text-red-600 font-semibold" : captionTone === "ok" ? "text-emerald-600 font-semibold" : "text-gray-500";
-  const formats = download?.formats ?? POPUP_FORMATS;
 
   return (
     <div className="w-[250px] bg-white text-left [&_p]:m-0">
@@ -57,47 +41,28 @@ export function MapPopupCard({ title, tag, caption, captionTone, rows, onView, d
         ))}
       </div>
 
-      <div className="flex gap-2 pt-2">
-        {download && (
-          <div className="relative flex-1">
+      {(onView || onGraph) && (
+        <div className="flex gap-2 pt-2">
+          {onView && (
             <button
               type="button"
-              onClick={download.onToggle}
-              disabled={download.busy}
-              className="w-full h-8 px-2 text-sm font-medium text-gray-700 border border-[#e6e8ee] rounded-[6px] hover:bg-[#f6f7f9] disabled:opacity-60"
+              onClick={onView}
+              className={`${onGraph ? "flex-1" : "w-full"} h-8 px-2 text-sm font-semibold text-white bg-[#6B5FCF] rounded-[6px] hover:bg-[#5D4FBF]`}
             >
-              {download.busy ? "Saving..." : "Download"}
+              View Detail
             </button>
-            {download.open && (
-              <>
-                <div className="fixed inset-0 z-10" onClick={download.onClose} />
-                <div className="absolute left-0 bottom-9 z-20 w-36 bg-white border border-[#e6e8ee] rounded-[6px] py-1 shadow-sm">
-                  <p className="px-2.5 py-1 text-[11px] font-medium text-gray-500">Download as</p>
-                  {formats.map((option) => (
-                    <button
-                      key={option.format}
-                      type="button"
-                      onClick={() => download.onPick(option.format)}
-                      className="w-full text-left px-2.5 py-1.5 text-sm text-gray-700 hover:bg-[#f6f7f9]"
-                    >
-                      {option.label}
-                    </button>
-                  ))}
-                </div>
-              </>
-            )}
-          </div>
-        )}
-        {onView && (
-          <button
-            type="button"
-            onClick={onView}
-            className={`${download ? "flex-1" : "w-full"} h-8 px-2 text-sm font-semibold text-white bg-[#6B5FCF] rounded-[6px] hover:bg-[#5D4FBF]`}
-          >
-            View Detail
-          </button>
-        )}
-      </div>
+          )}
+          {onGraph && (
+            <button
+              type="button"
+              onClick={onGraph}
+              className={`${onView ? "flex-1" : "w-full"} h-8 px-2 text-sm font-semibold text-white bg-[#6B5FCF] rounded-[6px] hover:bg-[#5D4FBF]`}
+            >
+              Depth graph
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }

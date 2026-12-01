@@ -1,6 +1,4 @@
 import { MapPopupCard } from "./MapPopupCard";
-import { useState } from 'react';
-import { downloadManholeData, type DownloadFormat } from '../utils/downloadUtils';
 import { formatWhen } from '@/utils/formatDate';
 import { accuracyText, coordPair } from '@/lib/coord';
 
@@ -11,22 +9,6 @@ interface ManholeSummaryPopupProps {
 
 const ManholeSummaryPopup = ({ manhole, onMoreClick }: ManholeSummaryPopupProps) => {
   const pit = manhole?.pit;
-  const [showDownloadMenu, setShowDownloadMenu] = useState(false);
-  const [isDownloading, setIsDownloading] = useState(false);
-
-  // In your component's handleDownload function
-const handleDownload = async (format: DownloadFormat) => {
-  setIsDownloading(true);
-  try {
-    await downloadManholeData(manhole, format);
-  } catch (error) {
-    console.error('Download failed:', error);
-    alert('Download failed. Please try again.');
-  } finally {
-    setIsDownloading(false);
-    setShowDownloadMenu(false);
-  }
-};
   const rows: Array<[string, string]> = [
     ["Coordinates", coordPair(pit, "N/A")],
     ["Depth", `${manhole?.depth || 0}m`],
@@ -47,13 +29,6 @@ const handleDownload = async (format: DownloadFormat) => {
       tag="MANHOLE"
       rows={rows}
       onView={onMoreClick ? () => onMoreClick(manhole) : undefined}
-      download={{
-        busy: isDownloading,
-        open: showDownloadMenu,
-        onToggle: () => setShowDownloadMenu((open) => !open),
-        onClose: () => setShowDownloadMenu(false),
-        onPick: (format) => handleDownload(format as DownloadFormat),
-      }}
     />
   );
 };

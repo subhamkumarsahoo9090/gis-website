@@ -3,6 +3,7 @@ import { regionService } from "@/services/region.service";
 import { pitService } from "@/services/pit.service";
 import SelectField from "./SelectField";
 import { PitDetailModalDetails } from "./PitDetailModalDetails";
+import { DetailActionBar } from "./RecordDownloadButton";
 import { PitDetailModalEdit } from "./PitDetailModalEdit";
 import { showSuccessToast, showErrorToast, showLoadingToast, dismissToast } from "@/utils/toast";
 import { useAuth } from "@/context/contextProvider";
@@ -376,17 +377,11 @@ const {pitUpdateFlag,setPitUpdateFlag}=useAuth();
           )}
         </div>
 
-        {activeTab === "details" && (
-          <div className="px-4 py-2.5 border-t border-[#eef0f3] bg-[#f6f7f9] flex items-center justify-end">
-            <button
-              type="button"
-              onClick={() => { setActiveTab("edit"); setIsEditing(true); }}
-              className="h-9 px-4 text-sm font-semibold rounded-[6px] text-white bg-gradient-to-r from-[#6B5FCF] to-indigo-500 shadow-md shadow-indigo-200 hover:from-[#5a4fbf] hover:to-indigo-600 transition-all duration-200"
-            >
-              Modify Details
-            </button>
-          </div>
-        )}
+        <DetailActionBar
+          record={pit}
+          fileName={`pit-${pit.name || pit._id || "export"}`}
+          onModify={activeTab === "details" ? () => { setActiveTab("edit"); setIsEditing(true); } : undefined}
+        />
       </div>
     </div>
   );

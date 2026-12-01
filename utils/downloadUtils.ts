@@ -2,6 +2,8 @@
 import { jsPDF } from 'jspdf';
 import { formatWhen } from './formatDate';
 import { latText, lngText } from '@/lib/coord';
+import { isDatabaseId } from '@/lib/refId';
+import { collectMedia } from '@/lib/media';
 
 export type DownloadFormat = 'json' | 'csv' | 'pdf' | 'excel' | 'shp';
 
@@ -187,6 +189,233 @@ const generateManholePdfContent = (data: any, doc: any) => {
   });
   
   return y;
+};
+
+const FIELD_LABELS: Record<string, string> = {
+  networkId: "Network",
+  drumId: "Drum",
+  gpName: "GP Name",
+  roadoffset: "Road Offset",
+  chainageNumber: "Chainage",
+  trenchHeight: "Height",
+  trenchWidth: "Width",
+  trenchLength: "Length",
+  trenchType: "Trench Type",
+  trenchServiceType: "Service Type",
+  numberOfDucts: "Ducts",
+  strataType: "Strata",
+  ownershipType: "Ownership",
+  ownVendor: "Own Vendor",
+  selectVendor: "Vendor",
+  itemCode: "Item Code",
+  servedByRing: "Ring",
+  startPit: "Start Pit",
+  endPit: "End Pit",
+  pitCoordinates: "Depth",
+  isManHole: "Manhole",
+  isCoupler: "Coupler",
+  isOFC: "OFC",
+  isAcquire: "Acquired",
+  createdAt: "Created",
+  updatedAt: "Updated",
+};
+
+const SKIP_KEYS = new Set([
+  "_id", "id", "__v", "password", "token", "refreshtoken",
+  "latitudeexact", "longitudeexact", "userid",
+]);
+
+const prettyField = (key: string) => {
+  if (FIELD_LABELS[key]) return FIELD_LABELS[key];
+  const spaced = key
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .trim();
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : key;
+};
+
+const isIdKey = (key: string) => {
+  if (SKIP_KEYS.has(key.toLowerCase())) return true;
+  if (/^_?id$/i.test(key)) return true;
+  return /Id$/.test(key) && key !== "networkId" && key !== "drumId";
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+
+const cellText = (value: unknown): string => {
+  if (value == null || value === "") return "";
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "number") return Number.isInteger(value) ? String(value) : String(Math.round(value * 1e6) / 1e6);
+  const text = String(value);
+  if (isDatabaseId(text)) return "";
+  return /^\d{4}-\d{2}-\d{2}T/.test(text) ? formatWhen(text) : text;
+};
+
+const MEDIA_URL = /^https?:\/\//i;
+
+const mediaUrl = (value: unknown): string => {
+  if (typeof value === "string" && MEDIA_URL.test(value.trim())) return value.trim();
+  if (!isRecord(value)) return "";
+  for (const key of ["secure_url", "secureUrl", "url", "image", "video", "src", "path"]) {
+    const nested = value[key];
+    if (typeof nested === "string" && MEDIA_URL.test(nested.trim())) return nested.trim();
+  }
+  return "";
+};
+
+const isMediaKey = (key: string) => /image|video|photo|scan|thumbnail|picture/i.test(key);
+
+/** Same files the detail screen shows: this record, plus its start and end pits. */
+const shownMedia = (data: any) => {
+  const images: string[] = [];
+  const videos: string[] = [];
+  const seen = new Set<string>();
+  const add = (record: unknown) => {
+    const media = collectMedia(record);
+    media.images.forEach((url) => {
+      if (!url || seen.has(url)) return;
+      seen.add(url);
+      images.push(url);
+    });
+    media.videos.forEach((url) => {
+      if (!url || seen.has(url)) return;
+      seen.add(url);
+      videos.push(url);
+    });
+  };
+  add(data);
+  add(data?.startPit);
+  add(data?.endPit);
+  add(data?.startManholePit);
+  add(data?.endManholePit);
+  add(data?.trench);
+  add(data?.trench?.startPit);
+  add(data?.trench?.endPit);
+  return { images, videos };
+};
+
+const namedRef = (value: Record<string, unknown>): string | null => {
+  const keys = Object.keys(value).filter((key) => !isIdKey(key));
+  const name = typeof value.name === "string" ? value.name : "";
+  const code = typeof value.code === "string" && !isDatabaseId(value.code) ? value.code : "";
+  const email = typeof value.email === "string" ? value.email : "";
+  const role = typeof value.role === "string" ? value.role : "";
+  const rich = keys.some((key) =>
+    [
+      "latitude", "longitude", "depth", "images", "videos", "image", "video", "depthScan",
+      "trenchHeight", "roadside", "accuracy", "pitCoordinates", "coordinates",
+      "prevCoordinate", "nextCoordinate", "landmarks", "startPit", "endPit",
+    ].includes(key)
+  ) || Object.values(value).some((item) => mediaUrl(item) !== "");
+  if (rich || (!name && !code && !email)) return null;
+  if (keys.length > 8) return null;
+  return [name, code && code !== name ? code : "", email, role].filter(Boolean).join(" · ") || null;
+};
+
+/** Detail columns, plus the images and videos shown on the detail screen. */
+const recordSheet = (data: any): { columns: Array<[string, string]>; images: string[]; videos: string[] } => {
+  const columns: Array<[string, string]> = [];
+
+  const skipMedia = (value: unknown, key: string) => {
+    if (!isMediaKey(key)) return false;
+    const items = Array.isArray(value) ? value : [value];
+    return items.some((item) => mediaUrl(item));
+  };
+
+  const walk = (value: unknown, label: string, key = "") => {
+    if (value == null || value === "") return;
+    if (typeof value === "string" && isDatabaseId(value)) return;
+    if (key && skipMedia(value, key)) return;
+    if (isRecord(value) && "$numberDecimal" in value) {
+      const text = cellText(value.$numberDecimal);
+      if (label && text) columns.push([label, text]);
+      return;
+    }
+    if (Array.isArray(value)) {
+      if (!value.length || !label) return;
+      if (value.every((item) => item == null || typeof item !== "object")) {
+        const text = value.map(cellText).filter((item) => item && !mediaUrl(item)).join(", ");
+        if (text) columns.push([label, text]);
+        return;
+      }
+      value.forEach((item, index) => walk(item, `${label} ${index + 1}`));
+      return;
+    }
+    if (isRecord(value)) {
+      const title = namedRef(value);
+      if (title && label) {
+        columns.push([label, title]);
+        return;
+      }
+      Object.keys(value).forEach((childKey) => {
+        if (isIdKey(childKey)) return;
+        walk(value[childKey], label ? `${label} ${prettyField(childKey)}` : prettyField(childKey), childKey);
+      });
+      return;
+    }
+    const text = cellText(value);
+    if (label && text && !mediaUrl(value)) columns.push([label, text]);
+  };
+
+  walk(data, "");
+  return { columns: columns.length ? columns : [["Details", ""]], ...shownMedia(data) };
+};
+
+/** One Excel sheet: column headers on row 1, this record on row 2. */
+const excelLink = (url: string, label: string) => {
+  const safeUrl = url.replace(/"/g, '""');
+  const safeLabel = label.replace(/"/g, '""');
+  return {
+    value: `=HYPERLINK("${safeUrl}","${safeLabel}")`,
+    type: "Formula" as const,
+    fontSize: 10,
+    textColor: "#6B5FCF",
+    textDecoration: { underline: true as const },
+    align: "center" as const,
+    alignVertical: "center" as const,
+    height: 22,
+  };
+};
+
+export const downloadRecordExcel = async (data: any, fileName: string) => {
+  const writeExcelFile = (await import("write-excel-file/browser")).default;
+  const { columns, images, videos } = recordSheet(data);
+  const mediaHeaders = [
+    ...images.map((_, index) => `Image ${index + 1}`),
+    ...videos.map((_, index) => `Video ${index + 1}`),
+  ];
+  const headerStyle = {
+    fontWeight: "bold" as const,
+    backgroundColor: "#6B5FCF",
+    textColor: "#FFFFFF",
+    align: "center" as const,
+    alignVertical: "center" as const,
+    wrap: true,
+    height: 32,
+  };
+  const sheet = [
+    [...columns.map(([label]) => ({ value: label, ...headerStyle })), ...mediaHeaders.map((label) => ({ value: label, ...headerStyle }))],
+    [
+      ...columns.map(([, value]) => ({
+        value,
+        alignVertical: "center" as const,
+        wrap: true,
+        height: 22,
+      })),
+      ...images.map((url, index) => excelLink(url, `Image ${index + 1}`)),
+      ...videos.map((url, index) => excelLink(url, `Video ${index + 1}`)),
+    ],
+  ];
+
+  await writeExcelFile(sheet, {
+    sheet: "Details",
+    stickyRowsCount: 1,
+    columns: [
+      ...columns.map(([label]) => ({ width: Math.min(26, Math.max(14, label.length + 2)) })),
+      ...mediaHeaders.map(() => ({ width: 16 })),
+    ],
+  }).toFile(`${fileName}.xlsx`);
 };
 
 // Generate Excel content (using CSV for now)
