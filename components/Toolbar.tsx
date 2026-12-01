@@ -2,9 +2,11 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { usePathname, useRouter } from "next/navigation";
 import { ExternalDataPanel } from "./ExternalDataPanel";
 import { setExternalPanelOpen, useExternalData } from "@/lib/externalData";
-import { LucideIcon, NotepadText, SquareKanban } from "lucide-react";
+import { useAuth } from "@/context/contextProvider";
+import { LucideIcon, ChartLine, NotepadText, SquareKanban } from "lucide-react";
 import RowReportPopup from "./RowReportPopup";
 
 interface TipStyle {
@@ -193,10 +195,29 @@ interface ToolbarProps {
 }
 
 export function Toolbar({ onToggleSidebar }: ToolbarProps) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const { depthPick, setDepthPick, toggleLayer } = useAuth();
   const [showRowReport, setShowRowReport] = useState(false);
   const { panelOpen } = useExternalData();
 
   const iconData: IconDataItem[] = [
+    {
+      id: "depth-graph",
+      title: depthPick ? "Cancel map selection" : "Depth graph from the map",
+      icon: <ChartLine size={20} />,
+      subActions: [],
+      active: depthPick,
+      onClick: () => {
+        if (depthPick) {
+          setDepthPick(false);
+          return;
+        }
+        toggleLayer("Trench", true);
+        setDepthPick(true);
+        if (pathname !== "/") router.push("/");
+      },
+    },
     {
       id: "row",
       title: "Row Report",

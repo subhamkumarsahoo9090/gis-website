@@ -37,6 +37,9 @@ import { pitCoordinatesService } from "@/services/pitCoordinates.service";
 import { BlowingSummaryPopup } from "./BlowingSummaryPopup";
 import { BlowingDetailModal } from "./BlowingDetailModal";
 import { AreaFocusLayer } from "./AreaFocusLayer";
+import { DepthAreaSelect } from "./DepthAreaSelect";
+import type { MapArea } from "@/lib/depthArea";
+import { showErrorToast } from "@/utils/toast";
 import { ExternalDataLayer } from "./ExternalDataLayer";
 import { useMapIcons } from "@/hooks/useMapIcons";
 
@@ -296,7 +299,7 @@ interface MapViewProps {
 }
 
 export default function MapView({ pitData, manholeData, ofcData, trenchData, couplerData, pitCoordinate, blowingManholes, rackData = [], poleData = [], spanData = [], fdpaData = [], networkAssets = [], landbaseData = [] }: { pitData: any[]; manholeData: any[]; ofcData: any[]; trenchData: any[]; couplerData: any[]; pitCoordinate: any[]; blowingManholes: any[]; rackData?: Rack[]; poleData?: any[]; spanData?: any[]; fdpaData?: any[]; networkAssets?: any[]; landbaseData?: any[] }) {
-  const { layers, mapFocus, showMapHome, landbaseVisible } = useAuth();
+  const { layers, mapFocus, showMapHome, landbaseVisible, depthPick, setDepthPick } = useAuth();
   const iconUrls = useMapIcons();
   const markerIcons = useMemo(() => {
     const pick = (key: string, fallback: L.DivIcon) => (iconUrls[key] ? backendIcon(iconUrls[key]) : fallback);
@@ -452,6 +455,27 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
     if (!trench?._id) return;
     router.push(`/trench/${trench._id}/depth`);
   };
+  const depthLines = useMemo(
+    () =>
+      asList(trenchData)
+        .map((trench) => {
+          const fromSelection = trenchPitCoordinates.id === trench._id && trenchPitCoordinates.points.length > 0;
+          const saved = fromSelection ? trenchPitCoordinates.points : pointsForTrench(trench._id, pitCoordinate);
+          return { id: String(trench._id), coords: trenchPositions(trench, saved, true) };
+        })
+        .filter((line) => line.coords.length >= 2),
+    [trenchData, pitCoordinate, trenchPitCoordinates]
+  );
+  const openAreaGraph = (trenchId: string, area: MapArea) => {
+    setDepthPick(false);
+    const query = new URLSearchParams({
+      south: area.south.toFixed(7),
+      west: area.west.toFixed(7),
+      north: area.north.toFixed(7),
+      east: area.east.toFixed(7),
+    });
+    router.push(`/trench/${trenchId}/depth?${query}`);
+  };
   const handleTrenchMoreClick1 = (pit: any) => {
     setSelectedTrenchPit(pit);
     setShowTrenchDetailModal1(true);
@@ -590,6 +614,12 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         </div>
       )}
 
+      {depthPick && (
+        <div className="pointer-events-none absolute left-1/2 top-14 z-[1100] -translate-x-1/2 rounded-full bg-white/95 px-3 py-1.5 text-[11px] font-medium text-gray-700 shadow-md">
+          Drag a square over the trench. The graph uses the points inside it.
+        </div>
+      )}
+
       <MapContainer
         center={mapStart.current.center}
         zoom={mapStart.current.zoom}
@@ -633,6 +663,12 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         <MapCamera />
         <PopupMemory />
         <AreaFocusLayer />
+        <DepthAreaSelect
+          active={depthPick}
+          lines={depthLines}
+          onPick={openAreaGraph}
+          onEmpty={() => showErrorToast("No trench falls inside that square.")}
+        />
         <ExternalDataLayer />
 
         {/* <Marker position={DEFAULT_CENTER}>

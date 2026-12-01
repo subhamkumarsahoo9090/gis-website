@@ -23,6 +23,8 @@ interface AppContextType {
   setMapFocus: Dispatch<SetStateAction<MapFocus | null>>;
   mapHome: number;
   showMapHome: () => void;
+  depthPick: boolean;
+  setDepthPick: Dispatch<SetStateAction<boolean>>;
   layers: {
     PIT: boolean;
     Manhole: boolean;
@@ -102,6 +104,7 @@ export const AppContextProvider = ({ children }: { children: ReactNode }) => {
   const [blowingManholesUpdateFlag, setBlowingManholesUpdateFlag] = useState(false);
   const [mapFocus, setMapFocus] = useState<MapFocus | null>(null);
   const [mapHome, setMapHome] = useState(0);
+  const [depthPick, setDepthPick] = useState(false);
   const [landbaseVisible, setLandbaseVisible] = useState<Record<string, boolean>>({});
   const [viewReady, setViewReady] = useState(false);
 
@@ -174,6 +177,8 @@ export const AppContextProvider = ({ children }: { children: ReactNode }) => {
       setMapFocus,
       mapHome,
       showMapHome,
+      depthPick,
+      setDepthPick,
       layers,
       toggleLayer,
       pitUpdateFlag,

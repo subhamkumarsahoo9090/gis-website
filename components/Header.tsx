@@ -270,15 +270,17 @@ export function Header({
         <div className="app-header-actions flex items-center space-x-3">
           {/* Customer Support Icon */}
           <button
-            className="relative p-1 rounded-[6px] hover:bg-white/15 group transition"
+            className={`relative rounded-[6px] p-1.5 transition ${showSupport ? "bg-white/20" : "hover:bg-white/15"}`}
             title="Customer Support"
+            aria-expanded={showSupport}
+            aria-label="Customer Support"
             onClick={() => {
               setShowSearchDropdown(false);
               setShowSupport((v) => !v);
             }}
           >
-            <svg className="w-5 h-5 text-white transition" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M12 2C6.48 2 2 6.48 2 12c0 4.41 3.59 8 8 8 1.85 0 3.55-.63 4.9-1.69l3.87 1.01a1 1 0 001.22-1.22l-1.01-3.87A7.963 7.963 0 0022 12c0-5.52-4.48-10-10-10zm-1 14h-2v-2h2v2zm0-4h-2V7h2v5z" />
+            <svg className="h-4 w-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M8 10h.01M12 10h.01M16 10h.01M7 16l-3 3V6a2 2 0 012-2h12a2 2 0 012 2v8a2 2 0 01-2 2H7z" />
             </svg>
           </button>
           <div className="app-header-welcome text-right leading-none">

@@ -1,6 +1,7 @@
 import { formatWhen } from "@/utils/formatDate";
 import { collectMedia } from "@/lib/media";
 import { exactDecimal } from "@/lib/coord";
+import { DetailGrid } from "./DetailBits";
 
 const HIDDEN = new Set(["_id", "id", "__v", "password", "token", "refreshToken", "latitudeExact", "longitudeExact"]);
 const isObjectId = (value: unknown) => typeof value === "string" && /^[a-f0-9]{24}$/i.test(value);
@@ -211,19 +212,9 @@ export function StoredRecord({
   if (!rows.length) return null;
 
   return (
-    <section className="space-y-2">
-      <h3 className="text-sm font-semibold text-gray-800">{title || "Other details"}</h3>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 rounded-lg border border-gray-200 bg-white p-3">
-        {rows.map((row) => {
-          const highlight = row.label === "Accuracy";
-          return (
-            <div key={row.label} className={highlight ? "min-w-0 rounded-[6px] bg-[#f5f3ff] px-2 py-1.5 -mx-1 ring-1 ring-[#6B5FCF]/30" : "min-w-0"}>
-              <dt className={highlight ? "text-[11px] font-bold uppercase tracking-wide text-[#6B5FCF]" : "text-[11px] text-gray-500"}>{row.label}</dt>
-              <dd className={highlight ? "text-base font-bold text-[#3d3480] break-words" : "text-sm font-medium text-gray-900 break-words"}>{row.value}</dd>
-            </div>
-          );
-        })}
-      </dl>
+    <section className="space-y-1.5">
+      <h3 className="text-[13px] font-semibold text-gray-800">{title || "Other details"}</h3>
+      <DetailGrid columns={3} items={rows} />
     </section>
   );
 }

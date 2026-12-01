@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { withExactCoords } from "@/lib/coord";
+import type { MapArea } from "@/lib/depthArea";
 import { pitCoordinatesService } from "@/services/pitCoordinates.service";
 import { trenchService } from "@/services/trench.service";
 import { TrenchDepthGraph } from "./TrenchDepthGraph";
@@ -24,8 +25,26 @@ function normalizePits(items: any[]) {
   });
 }
 
+function areaFrom(params: { get: (key: string) => string | null }): MapArea | null {
+  const south = Number(params.get("south"));
+  const north = Number(params.get("north"));
+  const west = Number(params.get("west"));
+  const east = Number(params.get("east"));
+  if (![south, north, west, east].every(Number.isFinite)) return null;
+  const box = {
+    south: Math.min(south, north),
+    north: Math.max(south, north),
+    west: Math.min(west, east),
+    east: Math.max(west, east),
+  };
+  if (box.north - box.south < 1e-8 || box.east - box.west < 1e-8) return null;
+  return box;
+}
+
 export function TrenchDepthView({ trenchId }: { trenchId: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const area = useMemo(() => areaFrom(searchParams), [searchParams]);
   const [trench, setTrench] = useState<any>(null);
   const [pits, setPits] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -91,7 +110,9 @@ export function TrenchDepthView({ trenchId }: { trenchId: string }) {
             <span className="shrink-0 rounded-[6px] bg-[#6B5FCF]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#6B5FCF]">
               Depth profile
             </span>
-            <span className="max-sm:hidden truncate text-[11px] text-gray-500">{ends || "Trench cross-section"}</span>
+            <span className="max-sm:hidden truncate text-[11px] text-gray-500">
+              {area ? "Map selection" : ends || "Trench cross-section"}
+            </span>
           </div>
         </div>
       </div>
@@ -105,7 +126,7 @@ export function TrenchDepthView({ trenchId }: { trenchId: string }) {
           </div>
         ) : (
           <div className="depth-page-graph min-h-0 flex-1">
-            <TrenchDepthGraph trench={trench} pitCoordinates={pits} variant="page" />
+            <TrenchDepthGraph trench={trench} pitCoordinates={pits} variant="page" area={area} />
           </div>
         )}
       </div>

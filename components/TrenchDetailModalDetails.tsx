@@ -1,8 +1,22 @@
 import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
-import { SpecCards } from "./DetailBits";
+import { DetailGrid, SpecCards } from "./DetailBits";
 import { TrenchDepthGraph } from "./TrenchDepthGraph";
 import { collectMedia } from "@/lib/media";
+
+function shown(value: unknown) {
+  if (value == null || value === "") return "N/A";
+  return String(value);
+}
+
+function pitRows(pit?: { name?: string; depth?: number; roadside?: string; chainageNumber?: string } | null) {
+  return [
+    { label: "Name", value: shown(pit?.name) },
+    { label: "Depth", value: `${pit?.depth || 0}m` },
+    { label: "Roadside", value: shown(pit?.roadside) },
+    { label: "Chainage", value: shown(pit?.chainageNumber) },
+  ];
+}
 
 interface TrenchDetailModalDetailsProps {
   trench: any;
@@ -43,110 +57,54 @@ export function TrenchDetailModalDetails({
 
       <TrenchDepthGraph trench={trench} pitCoordinates={pitCoordinates} />
 
-      {/* Detailed Info */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="space-y-4">
-          <h3 className="font-bold text-lg text-gray-800">Trench Details</h3>
-          <div className="space-y-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">Trench Type</label>
-              <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                <span className="font-semibold text-gray-800">{trench.trenchType || 'N/A'}</span>
-              </div>
-            </div>
+      <div className="space-y-4">
+        <section className="space-y-1.5">
+          <h3 className="text-[13px] font-semibold text-gray-800">Trench Details</h3>
+          <DetailGrid
+            columns={3}
+            items={[
+              { label: "Trench Type", value: shown(trench.trenchType) },
+              { label: "Service Type", value: shown(trench.trenchServiceType) },
+              { label: "Strata Type", value: shown(trench.strataType) },
+              { label: "Ownership Type", value: shown(trench.ownershipType) },
+              { label: "Pincode", value: shown(trench.pincode) },
+            ]}
+          />
+        </section>
 
-            <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">Service Type</label>
-              <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                <span className="font-semibold text-gray-800">{trench.trenchServiceType || 'N/A'}</span>
-              </div>
+        <section className="space-y-1.5">
+          <h3 className="text-[13px] font-semibold text-gray-800">Pit Information</h3>
+          <div className="grid grid-cols-2 gap-2.5 items-start">
+            <div className="min-w-0 space-y-1">
+              <h4 className="text-xs font-semibold text-gray-700">Start Pit</h4>
+              <DetailGrid columns={2} items={pitRows(trench.startPit)} />
             </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">Strata Type</label>
-              <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                <span className="font-semibold text-gray-800">{trench.strataType || 'N/A'}</span>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">Ownership Type</label>
-              <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                <span className="font-semibold text-gray-800">{trench.ownershipType || 'N/A'}</span>
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">Pincode</label>
-              <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                <span className="font-semibold text-gray-800">{trench.pincode || 'N/A'}</span>
-              </div>
+            <div className="min-w-0 space-y-1">
+              <h4 className="text-xs font-semibold text-gray-700">End Pit</h4>
+              <DetailGrid columns={2} items={pitRows(trench.endPit)} />
             </div>
           </div>
-        </div>
+        </section>
 
-        <div className="space-y-4">
-          <h3 className="font-bold text-lg text-gray-800">Pit Information</h3>
-          <div className="space-y-4">
-            {/* Start Pit */}
-            <div className="bg-white p-3 rounded-[6px] border border-[#e6e8ee]">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-8 h-8 rounded-[6px] bg-[#6B5FCF]/10 text-[#6B5FCF] flex items-center justify-center">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-                  </svg>
-                </div>
-                <div>
-                  <span className="font-semibold text-gray-800">Start Pit</span>
-                  <p className="text-sm text-gray-600">{trench.startPit?.name || 'N/A'}</p>
-                </div>
-              </div>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Depth:</span>
-                  <span className="font-medium">{trench.startPit?.depth || 0}m</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Roadside:</span>
-                  <span className="font-medium">{trench.startPit?.roadside || 'N/A'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Chainage:</span>
-                  <span className="font-medium">{trench.startPit?.chainageNumber || 'N/A'}</span>
-                </div>
-              </div>
-            </div>
-
-            {/* End Pit */}
-            <div className="bg-white p-3 rounded-[6px] border border-[#e6e8ee]">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-8 h-8 rounded-[6px] bg-[#6B5FCF]/10 text-[#6B5FCF] flex items-center justify-center">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-                  </svg>
-                </div>
-                <div>
-                  <span className="font-semibold text-gray-800">End Pit</span>
-                  <p className="text-sm text-gray-600">{trench.endPit?.name || 'N/A'}</p>
-                </div>
-              </div>
-              <div className="space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Depth:</span>
-                  <span className="font-medium">{trench.endPit?.depth || 0}m</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Roadside:</span>
-                  <span className="font-medium">{trench.endPit?.roadside || 'N/A'}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Chainage:</span>
-                  <span className="font-medium">{trench.endPit?.chainageNumber || 'N/A'}</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <StoredRecord
+          data={trench}
+          exclude={[
+            "trenchHeight",
+            "trenchWidth",
+            "trenchLength",
+            "numberOfDucts",
+            "trenchType",
+            "trenchServiceType",
+            "strataType",
+            "ownershipType",
+            "pincode",
+            "startPit",
+            "endPit",
+            "isAcquire",
+            "acquireFrom",
+            "remarks",
+          ]}
+        />
       </div>
 
       {/* Acquisition Details */}
@@ -226,25 +184,6 @@ export function TrenchDetailModalDetails({
       </div> */}
 
       <MediaGallery images={media.images} videos={media.videos} title="Trench media" />
-      <StoredRecord
-        data={trench}
-        exclude={[
-          "trenchHeight",
-          "trenchWidth",
-          "trenchLength",
-          "numberOfDucts",
-          "trenchType",
-          "trenchServiceType",
-          "strataType",
-          "ownershipType",
-          "pincode",
-          "startPit",
-          "endPit",
-          "isAcquire",
-          "acquireFrom",
-          "remarks",
-        ]}
-      />
 
       {/* Media Section */}
       {(startMedia.images.length > 0 || startMedia.videos.length > 0 || endMedia.images.length > 0 || endMedia.videos.length > 0) && (

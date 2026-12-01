@@ -39,6 +39,39 @@ function valueSize(shown: string) {
   return "text-xs";
 }
 
+/** Same label-over-value grid used by Other details. A short last row stretches so the right side is not left blank. */
+export function DetailGrid({
+  items,
+  columns = 2,
+}: {
+  items: Array<{ label: string; value: string }>;
+  columns?: 2 | 3;
+}) {
+  const rows: Array<typeof items> = [];
+  for (let i = 0; i < items.length; i += columns) rows.push(items.slice(i, i + columns));
+
+  return (
+    <dl className="space-y-2 rounded-lg border border-gray-200 bg-white px-3 py-2.5">
+      {rows.map((row, rowIndex) => (
+        <div key={rowIndex} className="grid gap-x-3" style={{ gridTemplateColumns: `repeat(${row.length}, minmax(0, 1fr))` }}>
+          {row.map((item, index) => {
+            const highlight = item.label === "Accuracy";
+            return (
+              <div
+                key={`${item.label}-${index}`}
+                className={highlight ? "min-w-0 rounded-[6px] bg-[#f5f3ff] px-1.5 py-1 ring-1 ring-[#6B5FCF]/30" : "min-w-0"}
+              >
+                <dt className={highlight ? "text-[10px] font-bold uppercase tracking-wide leading-tight text-[#6B5FCF]" : "text-[10px] leading-tight text-gray-500"}>{item.label}</dt>
+                <dd className={highlight ? "mt-0.5 text-xs font-bold leading-snug text-[#3d3480] break-words" : "mt-0.5 text-xs font-semibold leading-snug text-gray-900 break-words"}>{item.value || "N/A"}</dd>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 export function SpecCards({ items }: { items: Array<{ label: string; value: string }> }) {
   const cols = Math.min(Math.max(items.length, 1), 5);
   return (
