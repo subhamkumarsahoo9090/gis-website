@@ -2,6 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useState, useEffect } from "react";
+import { useMobileSidebar } from "@/hooks/useMobileSidebar";
 import { useAuth } from "@/context/contextProvider";
 import { Sidebar } from "@/components/Sidebar";
 import { Header } from "@/components/Header";
@@ -39,7 +40,7 @@ function HomeContent() {
   const [ofcData, setOfcData] = useState<OFC[]>([]);
   const [trenchData, setTrenchData] = useState<Trench[]>([]);
   const [couplerData, setCouplerData] = useState<any[]>([]);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const { isSidebarOpen, drawerOpen, toggleSidebar, toggleDrawer, closeDrawer } = useMobileSidebar();
   const [pitCoordinate, setPitCoordinate] = useState<any[]>([]);
   const [blowingManholes, setBlowingManholes] = useState<any[]>([]);
   const [rackData, setRackData] = useState<Rack[]>([]);
@@ -234,18 +235,14 @@ function HomeContent() {
 
 
 
-  const toggleSidebar = () => {
-    setIsSidebarOpen(!isSidebarOpen);
-  };
-
   return (
     <div
       className="flex flex-col h-screen overflow-hidden"
       style={{ ["--sidebar-w" as string]: isSidebarOpen ? "20rem" : "0px" }}
     >
-      <Header />
+      <Header onToggleSidebar={toggleDrawer} sidebarOpen={drawerOpen} />
       <div className="flex flex-1 overflow-hidden">
-        <Sidebar isOpen={isSidebarOpen} />
+        <Sidebar isOpen={isSidebarOpen} drawerOpen={drawerOpen} onCloseDrawer={closeDrawer} />
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
           <Toolbar onToggleSidebar={toggleSidebar} />
           <main className="flex-1 relative h-full overflow-hidden">

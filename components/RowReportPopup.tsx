@@ -1409,18 +1409,16 @@ export default function RowReportPopup({ onClose }: { onClose: () => void }) {
       setFormatFor(null);
       if (format === "xlsx") {
         const writeExcelFile = (await import("write-excel-file/browser")).default;
-        const groups = reportGroups(rows);
-        const sheets = groups.map((group) => {
-          const built = excelSheet(group.rows);
-          return {
+        const built = excelSheet(rows);
+        await writeExcelFile([
+          {
             data: built.data,
-            sheet: (groups.length === 1 ? "Row Report" : group.type).slice(0, 31),
+            sheet: "Row Report",
             columns: built.columns,
             stickyRowsCount: 1,
             stickyColumnsCount: 2,
-          };
-        });
-        await writeExcelFile(sheets).toFile(`${base}.xlsx`);
+          },
+        ]).toFile(`${base}.xlsx`);
         return;
       }
       if (format === "csv") {

@@ -48,7 +48,7 @@ export default function RootLayout({
       <body className={inter.className}>
         <AppContextProvider>
           {children}
-          <Toaster position="top-right" />
+          <Toaster position="top-right" containerClassName="app-toaster" />
         </AppContextProvider>
       </body>
     </html>

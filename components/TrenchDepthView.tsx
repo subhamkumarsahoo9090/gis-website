@@ -91,7 +91,7 @@ export function TrenchDepthView({ trenchId }: { trenchId: string }) {
             <span className="shrink-0 rounded-[6px] bg-[#6B5FCF]/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[#6B5FCF]">
               Depth profile
             </span>
-            <span className="truncate text-[11px] text-gray-500">{ends || "Trench cross-section"}</span>
+            <span className="max-sm:hidden truncate text-[11px] text-gray-500">{ends || "Trench cross-section"}</span>
           </div>
         </div>
       </div>

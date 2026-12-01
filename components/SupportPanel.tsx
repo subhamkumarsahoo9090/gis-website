@@ -2,7 +2,7 @@
 
 export function SupportPanel({ onClose }: { onClose: () => void }) {
   return (
-    <div className="fixed bottom-6 right-6 z-[9999] w-96 max-w-full bg-white rounded-2xl shadow-2xl border border-purple-200 animate-fade-in">
+    <div className="support-panel fixed bottom-6 right-6 z-[9999] w-96 max-w-full bg-white rounded-2xl shadow-2xl border border-purple-200 animate-fade-in">
       <div className="flex items-center justify-between px-6 py-4 border-b border-purple-100 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-t-2xl">
         <div className="flex items-center gap-2">
           <svg className="w-7 h-7 text-purple-600" fill="currentColor" viewBox="0 0 24 24">

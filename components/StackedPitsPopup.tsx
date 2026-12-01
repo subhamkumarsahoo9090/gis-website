@@ -29,7 +29,7 @@ export function StackedPitsPopup({ pits, onMoreClick }: StackedPitsPopupProps) {
   }
 
   return (
-    <div className="w-[250px] bg-white text-left [&_p]:m-0">
+    <div className="map-popup-card w-[250px] bg-white text-left [&_p]:m-0">
       <div className="mb-2 px-2.5 py-2 bg-[#f4f2fc] border border-[#e6e8ee] rounded-[6px] flex items-center justify-between gap-2">
         <div className="min-w-0">
           <div className="text-sm font-semibold text-gray-900 leading-tight">{pits.length} pits at this spot</div>

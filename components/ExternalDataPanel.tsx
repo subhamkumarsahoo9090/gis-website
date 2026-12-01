@@ -250,7 +250,7 @@ export function ExternalDataPanel({ open, onClose }: { open: boolean; onClose: (
               </button>
             </form>
 
-            <div className="flex flex-nowrap items-center gap-1">
+            <div className="flex flex-nowrap items-center gap-1 overflow-x-auto hide-scrollbar">
               {FILTERS.map((item) => (
                 <button
                   key={item}

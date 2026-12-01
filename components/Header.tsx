@@ -9,7 +9,13 @@ import { searchLocations, type LocationHit } from "@/utils/geocodeArea";
 import { loadView } from "@/lib/viewState";
 import { showErrorToast } from "@/utils/toast";
 
-export function Header() {
+export function Header({
+  onToggleSidebar,
+  sidebarOpen = false,
+}: {
+  onToggleSidebar?: () => void;
+  sidebarOpen?: boolean;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const { setMapFocus, showMapHome } = useAuth();
@@ -22,7 +28,20 @@ export function Header() {
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const skipLookup = useRef(false);
   const searchRef = useRef<HTMLFormElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const queryReady = searchValue.trim().length >= 2;
+
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const apply = () => {
+      document.documentElement.style.setProperty("--app-header-h", `${el.offsetHeight}px`);
+    };
+    apply();
+    const observer = new ResizeObserver(apply);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const query = searchValue.trim();
@@ -149,18 +168,37 @@ export function Header() {
 
   return (
     <>
-      <header className="bg-[#534686] text-white px-4 h-12 shadow-md">
-        <div className="grid h-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
+      <header ref={headerRef} className="app-header bg-[#534686] text-white px-4 h-12 shadow-md">
+        <div className="app-header-bar grid h-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
           <div className="flex items-center space-x-2">
+            {onToggleSidebar && (
+              <button
+                type="button"
+                onClick={onToggleSidebar}
+                className="lg:hidden -ml-1 grid h-8 w-8 shrink-0 place-items-center rounded-[6px] hover:bg-white/15"
+                aria-label={sidebarOpen ? "Close layers" : "Open layers"}
+                aria-expanded={sidebarOpen}
+              >
+                {sidebarOpen ? (
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                ) : (
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
+                  </svg>
+                )}
+              </button>
+            )}
             <div className="bg-white/20 p-1 rounded-[6px] backdrop-blur-sm">
               <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 24 24">
                 <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/>
               </svg>
             </div>
-            <h1 className="text-base font-bold tracking-tight leading-none">Survey Map</h1>
+            <h1 className="app-header-title text-base font-bold tracking-tight leading-none">Survey Map</h1>
           </div>
 
-          <form ref={searchRef} onSubmit={handleSearch} className="mx-auto flex w-full max-w-lg items-center gap-2">
+          <form ref={searchRef} onSubmit={handleSearch} className="app-header-search mx-auto flex w-full max-w-lg items-center gap-2">
             <div className="relative min-w-0 flex-1">
               <div className="flex h-8 items-center overflow-hidden rounded-[6px] bg-white shadow-sm">
                 <input
@@ -229,7 +267,7 @@ export function Header() {
             )}
           </form>
         
-        <div className="flex items-center space-x-3">
+        <div className="app-header-actions flex items-center space-x-3">
           {/* Customer Support Icon */}
           <button
             className="relative p-1 rounded-[6px] hover:bg-white/15 group transition"
@@ -243,7 +281,7 @@ export function Header() {
               <path d="M12 2C6.48 2 2 6.48 2 12c0 4.41 3.59 8 8 8 1.85 0 3.55-.63 4.9-1.69l3.87 1.01a1 1 0 001.22-1.22l-1.01-3.87A7.963 7.963 0 0022 12c0-5.52-4.48-10-10-10zm-1 14h-2v-2h2v2zm0-4h-2V7h2v5z" />
             </svg>
           </button>
-          <div className="text-right leading-none">
+          <div className="app-header-welcome text-right leading-none">
             <div className="text-xs font-medium leading-tight">Welcome:</div>
             <div className="text-[11px] opacity-90 leading-tight">Survey Admin</div>
           </div>

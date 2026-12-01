@@ -625,14 +625,14 @@ export function TrenchDepthGraph({
               </svg>
             </button>
             {stationsOpen && (
-            <>
-            <div className="grid grid-cols-[92px_minmax(0,1fr)_70px_minmax(108px,1fr)] gap-2 border-t border-[#eef0f3] bg-[#fafafb] px-2.5 py-2 text-[10px] font-semibold uppercase tracking-wide text-gray-400">
+            <div className="max-lg:overflow-x-auto">
+            <div className="grid grid-cols-[92px_minmax(0,1fr)_70px_minmax(108px,1fr)] gap-2 border-t border-[#eef0f3] bg-[#fafafb] px-2.5 py-2 text-[10px] font-semibold uppercase tracking-wide text-gray-400 max-lg:min-w-[520px]">
               <span>Point</span>
               <span>Name</span>
               <span className="text-right">Distance</span>
               <span className="text-right">Depth</span>
             </div>
-            <ul className={`${forExport ? "" : "max-h-56 overflow-y-auto"} divide-y divide-[#f3f4f6] border-t border-[#eef0f3]`}>
+            <ul className={`${forExport ? "" : "max-h-56 overflow-y-auto"} divide-y divide-[#f3f4f6] border-t border-[#eef0f3] max-lg:min-w-[520px]`}>
               {points.map((point, index) => {
                 const on = activeIndex === index;
                 const isDeepest = point.key === deepest?.key;
@@ -672,7 +672,7 @@ export function TrenchDepthGraph({
                 );
               })}
             </ul>
-            </>
+            </div>
             )}
           </div>
         </>

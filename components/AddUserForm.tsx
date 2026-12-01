@@ -171,7 +171,7 @@ export default function AddUserForm({ userId }: { userId?: string }) {
           <div className="p-4 space-y-4">
             <div>
               <span className="block text-xs font-medium text-gray-600 mb-1.5">Role</span>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 {roles.map((role) => {
                   const Icon = role.icon;
                   const selected = formData.role === role.value;

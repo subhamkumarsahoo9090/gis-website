@@ -505,7 +505,7 @@ const AddRegionPopup = () => {
       </div>
 
       <div className="bg-white border border-[#e6e8ee] rounded-[6px]">
-        <div className="grid grid-cols-6 gap-1 p-2 border-b border-[#eef0f3]">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-1 p-2 border-b border-[#eef0f3]">
           {navigationTabs.map((tab) => {
             const Icon = tab.icon;
             const selected = activeSection === tab.id;
@@ -532,7 +532,7 @@ const AddRegionPopup = () => {
 
         <div>
           <section className={activeSection === "region" ? "block" : "hidden"}>
-            <div className="p-4 grid grid-cols-[minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
+            <div className="p-4 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
               <label className="block">
                 <span className="block text-xs font-medium text-gray-600 mb-1">State name</span>
                 <CreatableSelect
@@ -625,7 +625,7 @@ const AddRegionPopup = () => {
           </section>
 
           <section className={activeSection === "province" ? "block" : "hidden"}>
-            <div className="p-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
+            <div className="p-4 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
               <label className="block">
                 <span className="block text-xs font-medium text-gray-600 mb-1">State</span>
                 <CreatableSelect
@@ -777,7 +777,7 @@ const AddRegionPopup = () => {
           </section>
 
           <section className={activeSection === "block" ? "block" : "hidden"}>
-            <div className="p-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
+            <div className="p-4 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
               <label className="block">
                 <span className="block text-xs font-medium text-gray-600 mb-1">District</span>
                 <CreatableSelect
@@ -858,7 +858,7 @@ const AddRegionPopup = () => {
           </section>
 
           <section className={activeSection === "ring" ? "block" : "hidden"}>
-            <div className="p-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
+            <div className="p-4 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
               <label className="block">
                 <span className="block text-xs font-medium text-gray-600 mb-1">Block</span>
                 <select
@@ -933,7 +933,7 @@ const AddRegionPopup = () => {
           </section>
 
           <section className={activeSection === "gp" ? "block" : "hidden"}>
-            <div className="p-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
+            <div className="p-4 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] gap-3 items-end border-b border-[#eef0f3]">
               <label className="block">
                 <span className="block text-xs font-medium text-gray-600 mb-1">Block</span>
                 <select
@@ -1022,7 +1022,7 @@ const AddRegionPopup = () => {
           </section>
 
           <section className={activeSection === "location" ? "block" : "hidden"}>
-            <div className="p-4 grid grid-cols-4 gap-3">
+            <div className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <label className="block">
                 <span className="block text-xs font-medium text-gray-600 mb-1">Block</span>
                 <select

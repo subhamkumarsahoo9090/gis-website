@@ -570,12 +570,12 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
       )}
 
       {mapFocus && (
-        <div className="absolute top-3 left-1/2 -translate-x-1/2 z-[1001] flex items-center gap-2 pl-3 pr-1 py-1 bg-white border border-[#e6e8ee] rounded-[6px] shadow-md">
+        <div className="map-focus-chip absolute top-3 left-1/2 -translate-x-1/2 z-[1001] flex items-center gap-2 pl-3 pr-1 py-1 bg-white border border-[#e6e8ee] rounded-[6px] shadow-md">
           <span className="w-2 h-2 rounded-full bg-[#6B5FCF]" />
           <span className="text-[12px] text-gray-500">
             {mapFocus.showBoundary ? "Boundary" : "Zoomed to"}
           </span>
-          <span className="text-[12px] font-semibold text-gray-900 max-w-[220px] truncate">{mapFocus.label}</span>
+          <span className="map-focus-label text-[12px] font-semibold text-gray-900 max-w-[220px] truncate">{mapFocus.label}</span>
           <button
             type="button"
             onClick={() => showMapHome()}

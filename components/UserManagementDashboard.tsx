@@ -178,7 +178,7 @@ function UserManagementDashboard() {
         </Link>
       </div>
 
-      <div className="grid grid-cols-4 gap-2 mb-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-3">
         <StatCard label="Total" count={users.length} tone="text-[#6B5FCF]" />
         <StatCard
           label="Users"

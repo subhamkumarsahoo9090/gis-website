@@ -216,7 +216,7 @@ export function Toolbar({ onToggleSidebar }: ToolbarProps) {
 
   return (
     <>
-      <div className="w-full bg-[#f6f7f9] border-b border-gray-200 flex items-center justify-end px-6 py-1.5" style={{minHeight: '40px', height: '40px'}}>
+      <div className="app-toolbar w-full bg-[#f6f7f9] border-b border-gray-200 flex items-center justify-end px-6 py-1.5" style={{minHeight: '40px', height: '40px'}}>
         <div className="flex items-center space-x-1">
           {iconData.map((group, index) => (
             <ToolbarGroup

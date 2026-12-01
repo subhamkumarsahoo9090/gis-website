@@ -221,7 +221,7 @@ export function AssetDetailDrawer({ view, onClose }: { view: AssetView; onClose:
         onClick={onClose}
       />
       <div
-        className="absolute right-0 bottom-0 z-10 bg-white border-l border-[#e6e8ee] shadow-2xl flex flex-col outline-none"
+        className="asset-drawer absolute right-0 bottom-0 z-10 bg-white border-l border-[#e6e8ee] shadow-2xl flex flex-col outline-none"
         style={{ top: 0, width: "40vw" }}
         tabIndex={-1}
         ref={panelRef}
