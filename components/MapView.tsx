@@ -507,6 +507,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
       {showTrenchDetailModal && selectedTrench && (
         <TrenchDetailModal
           trench={selectedTrench}
+          pitCoordinates={pitCoordinate}
           isOpen={showTrenchDetailModal}
           onClose={() => setShowTrenchDetailModal(false)}
           onSave={handleSavePit}

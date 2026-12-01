@@ -11,12 +11,13 @@ import { refId } from "@/lib/refId";
 
 interface TrenchDetailModalProps {
   trench: any;
+  pitCoordinates?: any[];
   isOpen: boolean;
   onClose: () => void;
   onSave: (updatedTrench: any) => void;
 }
 
-export function TrenchDetailModal({ trench, isOpen, onClose, onSave }: TrenchDetailModalProps) {
+export function TrenchDetailModal({ trench, pitCoordinates = [], isOpen, onClose, onSave }: TrenchDetailModalProps) {
   const [activeTab, setActiveTab] = useState<'details' | 'edit'>('details');
   const [isEditing, setIsEditing] = useState(false);
   const [editedTrench, setEditedTrench] = useState(trench);
@@ -140,13 +141,14 @@ const {trenchUpdateFlag,setTrenchUpdateFlag}=useAuth();
     <DetailDrawer
       title={isEditing ? `Edit: ${trench.name}` : trench.name}
       tag="Trench"
-      subtitle={isEditing ? "Update trench specifications" : "View trench specifications, pits and media"}
+      subtitle={isEditing ? "Update trench specifications" : "View trench specifications, depth profile, pits and media"}
       onClose={onClose}
       onModify={activeTab === "details" ? () => { setActiveTab("edit"); setIsEditing(true); } : undefined}
     >
       {activeTab === "details" ? (
         <TrenchDetailModalDetails
           trench={trench}
+          pitCoordinates={pitCoordinates}
           activeImageIndex={activeImageIndex}
           setActiveImageIndex={setActiveImageIndex}
           newImages={newImages}

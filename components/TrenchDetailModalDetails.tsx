@@ -1,10 +1,12 @@
 import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
 import { SpecCards } from "./DetailBits";
+import { TrenchDepthGraph } from "./TrenchDepthGraph";
 import { collectMedia } from "@/lib/media";
 
 interface TrenchDetailModalDetailsProps {
   trench: any;
+  pitCoordinates?: any[];
   activeImageIndex: number;
   setActiveImageIndex: React.Dispatch<React.SetStateAction<number>>;
   newImages: File[];
@@ -16,6 +18,7 @@ interface TrenchDetailModalDetailsProps {
 
 export function TrenchDetailModalDetails({
   trench,
+  pitCoordinates = [],
   activeImageIndex,
   setActiveImageIndex,
   newImages,
@@ -37,6 +40,8 @@ export function TrenchDetailModalDetails({
           { label: "Ducts", value: String(trench.numberOfDucts || 0) },
         ]}
       />
+
+      <TrenchDepthGraph trench={trench} pitCoordinates={pitCoordinates} />
 
       {/* Detailed Info */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
