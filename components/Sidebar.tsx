@@ -59,7 +59,7 @@ export function Sidebar({ isOpen, drawerOpen = false, onCloseDrawer }: SidebarPr
         isOpen ? "w-80" : "w-0"
       }`}
     >
-      <div className="flex-1 overflow-y-auto p-3 custom-scrollbar">
+      <div className="sidebar-scroll flex-1 overflow-y-auto p-3 custom-scrollbar">
         <div className="mb-2 flex items-center justify-between lg:hidden">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-gray-500">Layers</span>
           <button

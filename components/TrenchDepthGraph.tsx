@@ -343,7 +343,7 @@ export function TrenchDepthGraph({
   };
 
   return (
-    <section ref={cardRef} className={`rounded-[6px] border border-[#e6e8ee] bg-white ${roomy ? `flex flex-col p-4 ${forExport ? "h-auto" : "h-full min-h-0"}` : "p-3"}`}>
+    <section ref={cardRef} className={`depth-graph-card rounded-[6px] border border-[#e6e8ee] bg-white ${roomy ? `flex flex-col p-4 ${forExport ? "h-auto" : "h-full min-h-0"}` : "p-3"}`}>
       <div className="flex shrink-0 flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <SectionTitle title="Depth profile" />
@@ -429,7 +429,7 @@ export function TrenchDepthGraph({
 
           <div
             ref={frameRef}
-            className={roomy ? `relative mt-3 w-full ${forExport ? "shrink-0" : "min-h-[280px] flex-1"}` : "relative mt-3 w-full"}
+            className={roomy ? `depth-graph-frame relative mt-3 w-full ${forExport ? "shrink-0" : "min-h-[280px] flex-1"}` : "relative mt-3 w-full"}
             style={roomy ? (forExport && exportFrameH > 0 ? { height: exportFrameH } : undefined) : { height: layout.h }}
           >
             {box.w > 0 && box.h > 0 && (
@@ -632,7 +632,7 @@ export function TrenchDepthGraph({
               <span className="text-right">Distance</span>
               <span className="text-right">Depth</span>
             </div>
-            <ul className={`${forExport ? "" : "max-h-56 overflow-y-auto"} divide-y divide-[#f3f4f6] border-t border-[#eef0f3] max-lg:min-w-[520px]`}>
+            <ul className={`depth-stations-list ${forExport ? "" : "max-h-56 overflow-y-auto"} divide-y divide-[#f3f4f6] border-t border-[#eef0f3] max-lg:min-w-[520px]`}>
               {points.map((point, index) => {
                 const on = activeIndex === index;
                 const isDeepest = point.key === deepest?.key;
