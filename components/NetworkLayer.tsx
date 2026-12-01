@@ -97,7 +97,6 @@ const initialBody: BodyType = {
     { title: "FPOI", iconKey: "fpoi", checked: false },
     { title: "P2P", iconKey: "p2p", checked: false },
     { title: "Depth", iconKey: "depth", checked: false },
-    { title: "Depth Point", iconKey: "depth-point", checked: false },
     { title: "Geo Tagged Video", iconKey: "geo-tagged-video", checked: false },
   ],
 };

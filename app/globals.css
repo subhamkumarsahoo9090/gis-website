@@ -68,9 +68,15 @@ body {
   display: none; /* Chrome, Safari */
 }
 
-.leaflet-div-icon.search-pin {
+.leaflet-div-icon.search-pin,
+.leaflet-div-icon.external-point {
   background: transparent;
   border: none;
+}
+
+.leaflet-marker-icon.external-symbol {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
 }
 
 @media (min-width: 720px) {

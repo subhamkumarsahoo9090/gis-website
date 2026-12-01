@@ -44,7 +44,6 @@ interface AppContextType {
     Depth: boolean;
     Equipment: boolean;
     Loop: boolean;
-    "Depth Point": boolean;
     P2P: boolean;
   };
   toggleLayer: (layerName: string, checked: boolean) => void;
@@ -92,7 +91,6 @@ export const AppContextProvider = ({ children }: { children: ReactNode }) => {
     Depth: false,
     Equipment: false,
     Loop: false,
-    "Depth Point": false,
     P2P: false,
   });
   const [pitUpdateFlag, setPitUpdateFlag] = useState(false);

@@ -1,18 +1,10 @@
 "use client";
 
-import { CircleMarker, Polygon, Polyline, Popup, Tooltip, useMap } from "react-leaflet";
-import { useEffect, useRef } from "react";
+import { Marker, Polygon, Polyline, Popup, Tooltip, useMap } from "react-leaflet";
+import { useEffect, useRef, useState } from "react";
+import L from "leaflet";
 import { useExternalData, type ExternalFile } from "@/lib/externalData";
-import type { KmlFeature } from "@/lib/kml";
-
-function ringColor(hex: string) {
-  if (!/^#[0-9a-fA-F]{6}$/.test(hex || "")) return "#ffffff";
-  const red = parseInt(hex.slice(1, 3), 16);
-  const green = parseInt(hex.slice(3, 5), 16);
-  const blue = parseInt(hex.slice(5, 7), 16);
-  const luminance = (0.299 * red + 0.587 * green + 0.114 * blue) / 255;
-  return luminance > 0.82 ? "#1f2937" : "#ffffff";
-}
+import type { KmlFeature, KmlIconAsset } from "@/lib/kml";
 
 function FlyToFile({ file, token }: { file: ExternalFile | undefined; token: number }) {
   const map = useMap();
@@ -74,7 +66,94 @@ function drawnPositions(feature: KmlFeature): [number, number][] {
   );
 }
 
-function Shape({ feature }: { feature: KmlFeature }) {
+const pointIcons = new Map<string, L.Icon | L.DivIcon>();
+
+function symbolEdge(zoom: number) {
+  if (zoom < 13) return 10;
+  if (zoom < 16) return 14;
+  return 18;
+}
+
+function symbolSize(asset: KmlIconAsset, edge: number) {
+  const longest = Math.max(asset.width, asset.height, 1);
+  const fitted = Math.min(longest, edge);
+  const factor = fitted / longest;
+  return {
+    width: Math.max(8, Math.round(asset.width * factor)),
+    height: Math.max(8, Math.round(asset.height * factor)),
+  };
+}
+
+const sharpUrls = new Map<string, string>();
+
+function sharpen(asset: KmlIconAsset, edge: number): Promise<void> {
+  const { width, height } = symbolSize(asset, edge);
+  const key = `${asset.url}@${width}x${height}`;
+  if (sharpUrls.has(key)) return Promise.resolve();
+  const scale = Math.max(2, Math.ceil(window.devicePixelRatio || 1));
+  return new Promise((resolve) => {
+    const image = new Image();
+    image.onload = () => {
+      const canvas = document.createElement("canvas");
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      const context = canvas.getContext("2d");
+      if (!context) {
+        sharpUrls.set(key, asset.url);
+        resolve();
+        return;
+      }
+      context.imageSmoothingEnabled = false;
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      sharpUrls.set(key, canvas.toDataURL("image/png"));
+      resolve();
+    };
+    image.onerror = () => {
+      sharpUrls.set(key, asset.url);
+      resolve();
+    };
+    image.src = asset.url;
+  });
+}
+
+function pointIcon(feature: KmlFeature, icons: Record<string, KmlIconAsset> | undefined, zoom: number) {
+  const href = feature.iconHref || "";
+  const asset = href ? icons?.[href] : undefined;
+  if (asset?.url) {
+    const { width, height } = symbolSize(asset, symbolEdge(zoom));
+    const url = sharpUrls.get(`${asset.url}@${width}x${height}`) || asset.url;
+    const key = `img:${width}x${height}:${url.length}:${url.slice(-32)}`;
+    let icon = pointIcons.get(key);
+    if (!icon) {
+      icon = L.icon({
+        iconUrl: url,
+        className: "external-symbol",
+        iconSize: [width, height],
+        iconAnchor: [width / 2, height / 2],
+        popupAnchor: [0, -height / 2],
+      });
+      pointIcons.set(key, icon);
+    }
+    return icon;
+  }
+  const radius = feature.radius || 6;
+  const size = radius * 2 + 2;
+  const key = `dot:${feature.color}:${size}`;
+  let icon = pointIcons.get(key);
+  if (!icon) {
+    icon = L.divIcon({
+      className: "external-point",
+      html: `<span style="display:block;box-sizing:border-box;width:${size}px;height:${size}px;border-radius:999px;background:${feature.color};border:2px solid #fff;box-shadow:0 0 0 1px rgba(15,23,42,.55)"></span>`,
+      iconSize: [size, size],
+      iconAnchor: [size / 2, size / 2],
+      popupAnchor: [0, -radius],
+    });
+    pointIcons.set(key, icon);
+  }
+  return icon;
+}
+
+function Shape({ feature, icons, zoom }: { feature: KmlFeature; icons?: Record<string, KmlIconAsset>; zoom: number }) {
   const positions = drawnPositions(feature);
   if (feature.kind === "point" ? positions.length < 1 : positions.length < (feature.kind === "polygon" ? 3 : 2)) {
     return null;
@@ -101,20 +180,9 @@ function Shape({ feature }: { feature: KmlFeature }) {
   };
   if (feature.kind === "point") {
     return (
-      <CircleMarker
-        center={positions[0]}
-        radius={feature.radius || 6}
-        pathOptions={{
-          color: ringColor(feature.color),
-          weight: 2,
-          fillColor: feature.color,
-          fillOpacity: feature.fillOpacity || 1,
-          opacity: 1,
-        }}
-        eventHandlers={hover}
-      >
+      <Marker position={positions[0]} icon={pointIcon(feature, icons, zoom)} keyboard={false} zIndexOffset={500}>
         {details}
-      </CircleMarker>
+      </Marker>
     );
   }
   if (feature.kind === "polygon") {
@@ -151,15 +219,49 @@ function Shape({ feature }: { feature: KmlFeature }) {
   );
 }
 
+function useMapZoom() {
+  const map = useMap();
+  const [zoom, setZoom] = useState(() => map.getZoom());
+  useEffect(() => {
+    const update = () => setZoom(map.getZoom());
+    map.on("zoomend", update);
+    return () => {
+      map.off("zoomend", update);
+    };
+  }, [map]);
+  return zoom;
+}
+
 export function ExternalDataLayer() {
   const { files, focus } = useExternalData();
+  const zoom = useMapZoom();
   const target = files.find((file) => file.id === focus?.id);
+  const [, setSharpTick] = useState(0);
+  useEffect(() => {
+    const jobs: Promise<void>[] = [];
+    const seen = new Set<string>();
+    for (const file of files) {
+      for (const asset of Object.values(file.icons || {})) {
+        if (!asset?.url || seen.has(asset.url)) continue;
+        seen.add(asset.url);
+        for (const edge of [10, 14, 18]) jobs.push(sharpen(asset, edge));
+      }
+    }
+    if (!jobs.length) return;
+    let cancel = false;
+    void Promise.all(jobs).then(() => {
+      if (!cancel) setSharpTick((tick) => tick + 1);
+    });
+    return () => {
+      cancel = true;
+    };
+  }, [files]);
   return (
     <>
       <FlyToFile file={target} token={focus?.token ?? 0} />
       {files
         .filter((file) => file.visible)
-        .flatMap((file) => file.features.map((feature) => <Shape key={feature.id} feature={feature} />))}
+        .flatMap((file) => file.features.map((feature) => <Shape key={feature.id} feature={feature} icons={file.icons} zoom={zoom} />))}
     </>
   );
 }

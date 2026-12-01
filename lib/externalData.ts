@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import api from "@/lib/axios";
 import { API_ROUTES } from "@/lib/apiRoutes";
-import { parseMapFile, type KmlColorCount, type KmlFeature, type ParsedKml } from "./kml";
+import { parseMapFile, type KmlColorCount, type KmlFeature, type KmlIconAsset, type ParsedKml } from "./kml";
 
 export type ExternalFile = {
   id: string;
@@ -16,6 +16,7 @@ export type ExternalFile = {
   featureCount: number;
   bounds: ParsedKml["bounds"];
   features: KmlFeature[];
+  icons?: Record<string, KmlIconAsset>;
   fileUrl?: string;
 };
 
@@ -34,7 +35,7 @@ type StoredFile = {
   uploadedAt: number;
   visible: boolean;
   blob: Blob;
-  summary: Pick<ExternalFile, "colors" | "featureCount" | "bounds" | "features">;
+  summary: Pick<ExternalFile, "colors" | "featureCount" | "bounds" | "features" | "icons">;
 };
 
 const DB_NAME = "gis-external-layers";
@@ -129,6 +130,7 @@ function fromApi(row: {
   featureCount?: number;
   bounds?: ParsedKml["bounds"];
   features?: KmlFeature[];
+  icons?: Record<string, KmlIconAsset>;
   fileUrl?: string;
   createdAt?: string;
 }): ExternalFile {
@@ -144,6 +146,7 @@ function fromApi(row: {
     featureCount: row.featureCount || features.length,
     bounds: row.bounds || null,
     features: features.map((feature, index) => ({ ...feature, id: feature.id || `${row._id}-${index}` })),
+    icons: row.icons && typeof row.icons === "object" ? row.icons : {},
     fileUrl: row.fileUrl || "",
   };
 }
@@ -153,7 +156,7 @@ function apiMessage(error: unknown, fallback: string) {
   return new Error(message || fallback);
 }
 
-async function saveOnServer(file: File, summary: ParsedKml) {
+async function saveOnServer(file: File, summary: Omit<ParsedKml, "icons"> & { icons?: ParsedKml["icons"] }) {
   const body = new FormData();
   body.append("file", file, file.name);
   body.append(
@@ -163,6 +166,7 @@ async function saveOnServer(file: File, summary: ParsedKml) {
       featureCount: summary.featureCount,
       bounds: summary.bounds,
       features: summary.features,
+      icons: summary.icons || {},
     })
   );
   const response = await api.post(API_ROUTES.EXTERNAL_LAYERS, body);
@@ -204,12 +208,67 @@ async function migrateLocalFiles(files: ExternalFile[]) {
   return next;
 }
 
+function needsIconRefresh(file: ExternalFile) {
+  if (!/\.(kmz|zip|rar)$/i.test(file.fileName)) return false;
+  const points = file.features.filter((feature) => feature.kind === "point" && feature.iconHref);
+  if (!points.length) return true;
+  const icons = file.icons || {};
+  return points.some((feature) => feature.iconHref && !icons[feature.iconHref]);
+}
+
+async function sourceBlob(file: ExternalFile): Promise<Blob | null> {
+  const storedUrl = cloudinaryFileUrl(file);
+  if (storedUrl) {
+    try {
+      const direct = await fetch(storedUrl);
+      if (direct.ok) return await direct.blob();
+    } catch {
+      // The API download below still covers files that are only on the server.
+    }
+  }
+  try {
+    const response = await api.get(API_ROUTES.EXTERNAL_LAYER_FILE(file.id), { responseType: "blob", timeout: 120000 });
+    return response.data as Blob;
+  } catch {
+    return null;
+  }
+}
+
+async function enrichWithPoints(file: ExternalFile): Promise<ExternalFile> {
+  const blob = await sourceBlob(file);
+  if (!blob) return file;
+  try {
+    const parsed = stamp(file.id, await parseMapFile(new File([blob], file.fileName)));
+    const next = withParsed(file, parsed);
+    return next.features.length >= file.features.length ? next : file;
+  } catch (error) {
+    console.error("Could not read points from", file.fileName, error);
+    return file;
+  }
+}
+
+const refreshed = new Set<string>();
+
+async function enrichFiles(files: ExternalFile[]) {
+  for (const file of files) {
+    if (refreshed.has(file.id) || !needsIconRefresh(file)) {
+      refreshed.add(file.id);
+      continue;
+    }
+    refreshed.add(file.id);
+    const richer = await enrichWithPoints(file);
+    if (richer === file) continue;
+    commit({ files: snapshot.files.map((item) => (item.id === file.id ? { ...richer, visible: item.visible } : item)) });
+  }
+}
+
 async function load() {
   try {
     const response = await api.get(API_ROUTES.EXTERNAL_LAYERS, { timeout: 60000 });
     const files = await migrateLocalFiles((response.data.data || []).map(fromApi));
     files.sort((a, b) => b.uploadedAt - a.uploadedAt);
     commit({ files, ready: true });
+    void enrichFiles(files);
   } catch (error) {
     console.error("Could not load external files", error);
     commit({ ready: true });
@@ -230,17 +289,41 @@ export function useExternalData() {
   return current;
 }
 
+function pointScore(file: Pick<ExternalFile, "features" | "icons">) {
+  const icons = file.icons || {};
+  return file.features.reduce((score, feature) => {
+    if (feature.kind !== "point") return score;
+    const iconReady = !feature.iconHref || Boolean(icons[feature.iconHref]);
+    return score + (iconReady ? 2 : 1);
+  }, 0);
+}
+
+function withParsed(saved: ExternalFile, parsed: ParsedKml): ExternalFile {
+  const localFeatures = parsed.features.map((feature, index) => ({ ...feature, id: `${saved.id}-${index}` }));
+  const local = { features: localFeatures, icons: parsed.icons || {} };
+  const server = { features: saved.features, icons: saved.icons || {} };
+  if (pointScore(local) < pointScore(server)) return saved;
+  return {
+    ...saved,
+    colors: parsed.colors,
+    featureCount: parsed.featureCount,
+    bounds: parsed.bounds || saved.bounds,
+    features: localFeatures,
+    icons: local.icons,
+  };
+}
+
 export function addExternalFile(file: File) {
   return enqueue(async () => {
-    const summary = stamp("pending", await parseMapFile(file));
+    const parsed = await parseMapFile(file);
+    const summary = stamp("pending", parsed);
     let saved: ExternalFile;
     try {
       saved = await saveOnServer(file, summary);
     } catch (error) {
       throw apiMessage(error, "Could not save that file.");
     }
-    const features = saved.features.map((feature, index) => ({ ...feature, id: `${saved.id}-${index}` }));
-    const next = { ...saved, features };
+    const next = withParsed(saved, stamp(saved.id, parsed));
     commit({
       files: [next, ...snapshot.files.filter((item) => item.id !== next.id)],
       focus: { id: next.id, token: Date.now() },

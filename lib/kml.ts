@@ -15,7 +15,11 @@ export type KmlFeature = {
   fillOpacity: number;
   radius: number;
   attributes: KmlAttribute[];
+  iconHref?: string;
+  iconScale?: number;
 };
+
+export type KmlIconAsset = { url: string; width: number; height: number };
 
 export type KmlColorCount = { color: string; count: number };
 
@@ -24,12 +28,13 @@ export type ParsedKml = {
   colors: KmlColorCount[];
   featureCount: number;
   bounds: [[number, number], [number, number]] | null;
+  icons: Record<string, KmlIconAsset>;
 };
 
 type StylePaint = {
   line?: { color: string; opacity: number; width: number };
   poly?: { color: string; opacity: number };
-  icon?: { color: string; opacity: number; scale: number; symbol?: boolean };
+  icon?: { color: string; opacity: number; scale: number; href?: string };
 };
 
 const MAX_UNCOMPRESSED = 40 * 1024 * 1024;
@@ -106,13 +111,14 @@ function readStyle(el: Element): StylePaint {
   const iconEl = child(el, "IconStyle");
   if (iconEl) {
     const color = kmlColor(text(child(iconEl, "color")));
-    const scale = Number(text(child(iconEl, "scale")));
+    const scaleText = text(child(iconEl, "scale"));
+    const scaleNum = Number(scaleText);
     const href = text(child(child(iconEl, "Icon") || iconEl, "href"));
     paint.icon = {
       color: color?.hex ?? "",
-      opacity: color?.opacity ?? 0,
-      scale: Number.isFinite(scale) && scale > 0 ? scale : 1,
-      symbol: Boolean(href),
+      opacity: color?.opacity ?? (href ? 1 : 0),
+      scale: scaleText === "" ? 1 : Number.isFinite(scaleNum) ? scaleNum : 1,
+      href: href || undefined,
     };
   }
   return paint;
@@ -206,19 +212,18 @@ function readAttributes(pm: Element): KmlAttribute[] {
 function paintFor(kind: KmlFeature["kind"], style: StylePaint) {
   const fallback = "#d97706";
   if (kind === "point") {
-    if (style.icon?.symbol && !style.icon.color) {
-      return { color: fallback, opacity: 0, weight: 0, fillColor: fallback, fillOpacity: 0, radius: 0 };
-    }
+    const href = style.icon?.href || "";
     const src = style.icon?.color ? style.icon : style.line;
-    const color = src?.color || fallback;
-    const opacity = src?.opacity ?? 1;
+    const color = src?.color || "#1f2937";
+    const opacity = href ? 1 : src?.opacity ?? 1;
+    const scale = style.icon?.scale && style.icon.scale > 0 ? style.icon.scale : 1;
     return {
       color,
       opacity,
-      weight: 2,
+      weight: href ? 1 : 2,
       fillColor: color,
-      fillOpacity: opacity,
-      radius: Math.max(4, Math.min(16, (style.icon?.scale ?? 1) * 6)),
+      fillOpacity: href ? 1 : opacity,
+      radius: Math.max(5, Math.min(14, scale * 7)),
     };
   }
   if (kind === "polygon") {
@@ -342,8 +347,11 @@ export function parseKml(xml: string): ParsedKml {
       const positions = readPositions(geom);
       const kind: KmlFeature["kind"] = nameOfGeom === "Point" ? "point" : "line";
       if (kind === "point" ? positions.length < 1 : positions.length < 2) continue;
+      if (kind === "point" && style.icon && style.icon.scale <= 0) continue;
       const paint = paintFor(kind, style);
-      if (paint.opacity <= 0 && (kind === "line" || kind === "point")) continue;
+      const iconHref = style.icon?.href ? style.icon.href.split(/[/\\]/).pop() || style.icon.href : "";
+      if (paint.opacity <= 0 && kind === "line") continue;
+      if (paint.opacity <= 0 && kind === "point" && !iconHref) continue;
       include(kind === "point" ? positions.slice(0, 1) : positions);
       features.push({
         id: `shape-${index}-${features.length}`,
@@ -353,12 +361,16 @@ export function parseKml(xml: string): ParsedKml {
         holes: [],
         attributes,
         ...paint,
+        ...(iconHref ? { iconHref, iconScale: style.icon?.scale && style.icon.scale > 0 ? style.icon.scale : 1 } : {}),
       });
     }
   });
 
   const counts = new Map<string, number>();
-  for (const feature of features) counts.set(feature.color, (counts.get(feature.color) || 0) + 1);
+  for (const feature of features) {
+    if (feature.iconHref) continue;
+    counts.set(feature.color, (counts.get(feature.color) || 0) + 1);
+  }
   const colors = [...counts.entries()]
     .map(([color, count]) => ({ color, count }))
     .sort((a, b) => b.count - a.count);
@@ -368,6 +380,7 @@ export function parseKml(xml: string): ParsedKml {
     colors,
     featureCount: features.length,
     bounds: Number.isFinite(minLat) ? [[minLat, minLng], [maxLat, maxLng]] : null,
+    icons: {},
   };
 }
 
@@ -466,44 +479,98 @@ async function rarEntries(data: Uint8Array): Promise<{ name: string; bytes: Uint
   return files;
 }
 
-async function kmlTextFrom(data: Uint8Array, fileName: string, depth = 0): Promise<string> {
+const IMAGE_FILE = /\.(png|jpe?g|gif|webp|bmp)$/i;
+
+function imageSize(bytes: Uint8Array): { width: number; height: number } {
+  if (bytes.length >= 24 && bytes[0] === 0x89 && bytes[1] === 0x50) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return { width: view.getUint32(16), height: view.getUint32(20) };
+  }
+  if (bytes.length >= 10 && bytes[0] === 0x47 && bytes[1] === 0x49) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return { width: view.getUint16(6, true), height: view.getUint16(8, true) };
+  }
+  return { width: 32, height: 32 };
+}
+
+function dataUrl(name: string, bytes: Uint8Array): string {
+  const ext = (name.split(".").pop() || "").toLowerCase();
+  const mime =
+    ext === "png" ? "image/png" : ext === "gif" ? "image/gif" : ext === "webp" ? "image/webp" : ext === "bmp" ? "image/bmp" : "image/jpeg";
+  const chunk = 0x8000;
+  let binary = "";
+  for (let index = 0; index < bytes.length; index += chunk) {
+    const slice = bytes.subarray(index, Math.min(index + chunk, bytes.length));
+    let part = "";
+    for (let cursor = 0; cursor < slice.length; cursor++) part += String.fromCharCode(slice[cursor]);
+    binary += part;
+  }
+  return `data:${mime};base64,${btoa(binary)}`;
+}
+
+async function unpackedZip(data: Uint8Array): Promise<{ name: string; bytes: Uint8Array }[]> {
+  const files: { name: string; bytes: Uint8Array }[] = [];
+  for (const entry of zipEntries(data)) {
+    const wanted = /\.kml$/i.test(entry.name) || IMAGE_FILE.test(entry.name) || /\.(kmz|zip|rar)$/i.test(entry.name);
+    if (!wanted) continue;
+    try {
+      files.push({ name: entry.name, bytes: await unpack(entry) });
+    } catch (error) {
+      if (/\.kml$/i.test(entry.name) || /\.(kmz|zip|rar)$/i.test(entry.name)) throw error;
+    }
+  }
+  return files;
+}
+
+function rememberIcons(entries: { name: string; bytes: Uint8Array }[], icons: Map<string, KmlIconAsset>) {
+  for (const entry of entries) {
+    if (!IMAGE_FILE.test(entry.name) || entry.bytes.byteLength > 100_000) continue;
+    const size = imageSize(entry.bytes);
+    if (!size.width || !size.height || size.width > 128 || size.height > 128) continue;
+    const base = entry.name.split("/").pop() || entry.name;
+    icons.set(base.toLowerCase(), { url: dataUrl(base, entry.bytes), width: size.width, height: size.height });
+  }
+}
+
+async function readPackage(
+  data: Uint8Array,
+  fileName: string,
+  depth = 0
+): Promise<{ xml: string; icons: Map<string, KmlIconAsset> }> {
   if (depth > 3) throw new Error("This archive is nested too deeply.");
   const lower = fileName.toLowerCase();
   const zip = data.length > 4 && data[0] === 0x50 && data[1] === 0x4b;
   const rar = isRar(data) || lower.endsWith(".rar");
-  if (!zip && !rar && (lower.endsWith(".kml") || data[0] === 0x3c || data[0] === 0xef)) return decodeXml(data);
+  if (!zip && !rar && (lower.endsWith(".kml") || data[0] === 0x3c || data[0] === 0xef)) {
+    return { xml: decodeXml(data), icons: new Map() };
+  }
   if (!zip && !rar) throw new Error("Use a KMZ, KML, ZIP, or RAR file.");
 
-  if (rar && isRar(data)) {
-    const entries = await rarEntries(data);
-    const doc = entries.find((entry) => /(^|\/)doc\.kml$/i.test(entry.name));
-    const kml = doc || entries.find((entry) => /\.kml$/i.test(entry.name));
-    if (kml) return decodeXml(kml.bytes);
-    const nested = entries.find((entry) => /\.(kmz|zip|rar)$/i.test(entry.name));
-    if (nested) return kmlTextFrom(nested.bytes, nested.name, depth + 1);
-    const first = entries[0];
-    if (!first) throw new Error("No KML was found in this file.");
-    return kmlTextFrom(first.bytes, first.name, depth + 1);
-  }
+  const entries = rar && isRar(data) ? await rarEntries(data) : await unpackedZip(data);
+  const icons = new Map<string, KmlIconAsset>();
+  rememberIcons(entries, icons);
 
-  const entries = zipEntries(data);
-  const ranked = [
-    ...entries.filter((entry) => /(^|\/)doc\.kml$/i.test(entry.name)),
-    ...entries.filter((entry) => /\.kml$/i.test(entry.name) && !/(^|\/)doc\.kml$/i.test(entry.name)),
-  ];
-  if (ranked[0]) return decodeXml(await unpack(ranked[0]));
+  const doc = entries.find((entry) => /(^|\/)doc\.kml$/i.test(entry.name));
+  const kml = doc || entries.find((entry) => /\.kml$/i.test(entry.name));
+  if (kml) return { xml: decodeXml(kml.bytes), icons };
 
   const nested = entries.find((entry) => /\.(kmz|zip|rar)$/i.test(entry.name));
-  if (nested) return kmlTextFrom(await unpack(nested), nested.name, depth + 1);
-
-  const first = entries[0];
-  if (!first) throw new Error("No KML was found in this file.");
-  return kmlTextFrom(await unpack(first), first.name, depth + 1);
+  const inner = nested || entries[0];
+  if (!inner) throw new Error("No KML was found in this file.");
+  const unpacked = await readPackage(inner.bytes, inner.name, depth + 1);
+  unpacked.icons.forEach((asset, name) => icons.set(name, asset));
+  return { xml: unpacked.xml, icons };
 }
 
 export async function parseMapFile(file: File): Promise<ParsedKml> {
-  const xml = await kmlTextFrom(new Uint8Array(await file.arrayBuffer()), file.name);
-  const parsed = parseKml(xml);
+  const packed = await readPackage(new Uint8Array(await file.arrayBuffer()), file.name);
+  const parsed = parseKml(packed.xml);
   if (!parsed.features.length) throw new Error("This file has no lines, points, or areas to draw.");
-  return parsed;
+  const icons: Record<string, KmlIconAsset> = {};
+  for (const feature of parsed.features) {
+    if (!feature.iconHref || icons[feature.iconHref]) continue;
+    const asset = packed.icons.get(feature.iconHref.toLowerCase());
+    if (asset) icons[feature.iconHref] = asset;
+  }
+  return { ...parsed, icons };
 }
