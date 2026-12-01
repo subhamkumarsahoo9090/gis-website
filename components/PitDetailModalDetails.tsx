@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo } from "react";
 import { Maximize2, Play } from "lucide-react";
 import { MediaItem, MediaLightbox } from "./MediaLightbox";
 import { StoredRecord } from "./StoredRecord";
-import { SpecCards } from "./DetailBits";
+import { DetailGrid, SpecCards } from "./DetailBits";
 import { blockCodeText, isDatabaseId, refId } from "@/lib/refId";
 import { collectMedia } from "@/lib/media";
 import { coordPair, fullDecimal, latText, lngText } from "@/lib/coord";
@@ -194,130 +194,49 @@ export function PitDetailModalDetails({
               </div>
             </div>
 
-            {/* Enhanced Block Code UI */}
-            <div>
-              <label className="block text-[12px] font-medium text-gray-500 mb-1">Block</label>
-
-              {isLoadingBlock ? (
-                <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-[6px] border border-gray-200 animate-pulse">
-                  <div className="space-y-3">
-                    <div className="h-4 bg-gray-200 rounded-[6px] w-3/4"></div>
-                    <div className="h-4 bg-gray-200 rounded-[6px] w-1/2"></div>
-                    <div className="h-4 bg-gray-200 rounded-[6px] w-2/3"></div>
-                  </div>
-                </div>
-              ) : blockInfo ? (
-                <div className="bg-white border border-[#e6e8ee] rounded-[6px] overflow-hidden">
-                  <div className="px-3 py-3 border-b border-[#eef0f3] bg-gradient-to-r from-[#faf9ff] to-[#f5f7ff]">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B5FCF]">Assigned block</p>
-                    <p className="text-base font-semibold text-gray-900 mt-0.5 truncate">{blockInfo.block?.name || "N/A"}</p>
-                    {blockCode && (
-                      <div className="mt-2 flex items-center gap-2">
-                        <span className="min-w-0 truncate px-2 py-0.5 rounded-[6px] bg-white border border-[#e6e8ee] font-mono text-[11px] text-gray-700">
-                          {blockCode}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={handleCopyBlockCode}
-                          className="shrink-0 h-6 px-2 rounded-[6px] bg-white border border-[#e6e8ee] text-[#6B5FCF] text-[11px] font-semibold hover:bg-[#f5f3ff] hover:border-[#6B5FCF]/40 transition-colors"
-                        >
-                          {blockCodeCopied ? "Copied" : "Copy"}
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="grid grid-cols-2 divide-x divide-[#eef0f3]">
-                    {[
-                      ["State", blockInfo.region?.name || "N/A", "bg-violet-500"],
-                      ["District", blockInfo.province?.name || "N/A", "bg-sky-500"],
-                    ].map(([label, value, dot]) => (
-                      <div key={label} className="px-3 py-2.5 min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
-                          <span className="text-[11px] text-gray-500">{label}</span>
-                        </div>
-                        <p className="text-sm font-semibold text-gray-900 mt-0.5 truncate">{value}</p>
-                      </div>
-                    ))}
-                  </div>
-
-                  {blockInfo.block?.description && (
-                    <div className="px-3 py-2.5 border-t border-[#eef0f3] bg-[#fafbfc]">
-                      <div className="text-[11px] text-gray-500 font-semibold mb-0.5">Description</div>
-                      <p className="text-xs text-gray-600">{blockInfo.block.description}</p>
-                    </div>
-                  )}
-                </div>
-              ) : refId(pit.blockcode) ? (
-                <div className="bg-gradient-to-r from-yellow-50 to-orange-50 p-4 rounded-[6px] border border-yellow-200">
-                  <div className="flex items-center gap-3">
-                    <div className="flex-shrink-0">
-                      <svg className="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.998-.833-2.732 0L4.282 16.5c-.77.833.192 2.5 1.732 2.5z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <div className="font-semibold text-gray-800">Block Information Unavailable</div>
-                      <div className="text-sm text-gray-600 mt-1">
-                        This pit is assigned to a block, but the block details couldn't be loaded
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-[6px] border border-gray-200">
-                  <div className="flex items-center gap-3">
-                    <div className="flex-shrink-0">
-                      <svg className="w-6 h-6 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <div className="font-semibold text-gray-800">No Block Assigned</div>
-                      <div className="text-sm text-gray-600 mt-1">This pit is not assigned to any block</div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
           </div>
         </div>
 
+        <section className="space-y-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-[13px] font-semibold text-gray-800">Block</h3>
+            {blockCode && (
+              <button
+                type="button"
+                onClick={handleCopyBlockCode}
+                className="h-6 shrink-0 rounded-[6px] border border-[#e6e8ee] bg-white px-2 text-[11px] font-semibold text-[#6B5FCF] hover:border-[#6B5FCF]/40 hover:bg-[#f5f3ff]"
+              >
+                {blockCodeCopied ? "Copied" : "Copy code"}
+              </button>
+            )}
+          </div>
+          {isLoadingBlock ? (
+            <div className="h-14 animate-pulse rounded-lg border border-gray-200 bg-[#f6f7f9]" />
+          ) : (
+            <DetailGrid
+              columns={3}
+              items={[
+                { label: "Name", value: blockInfo?.block?.name || (refId(pit.blockcode) ? "Unavailable" : "Not assigned") },
+                { label: "Code", value: blockCode || "N/A" },
+                { label: "State", value: blockInfo?.region?.name || "N/A" },
+                { label: "District", value: blockInfo?.province?.name || "N/A" },
+                ...(blockInfo?.block?.description ? [{ label: "Description", value: String(blockInfo.block.description) }] : []),
+              ]}
+            />
+          )}
+        </section>
+
         <div className="space-y-4">
-          <SectionTitle title="Features" />
+          <h3 className="text-[13px] font-semibold text-gray-800">Features</h3>
           <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2">
-              <div className="col-span-2 flex items-center justify-between gap-2 rounded-[6px] border border-[#e6e8ee] bg-white px-3 py-2.5">
-                <span className="text-sm font-medium text-gray-800">Roadside</span>
-                <span className="shrink-0 px-2 py-0.5 rounded-[6px] text-[11px] font-semibold bg-[#f5f3ff] text-[#6B5FCF]">
-                  {pit.roadside || "N/A"}
-                </span>
-              </div>
-              {[
-                { name: "Manhole", active: !!pit.isManHole, icon: "M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4" },
-                { name: "Coupler", active: !!pit.isCoupler, icon: "M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" },
-              ].map((feature) => (
-                <div
-                  key={feature.name}
-                  className={`flex items-center justify-between gap-2 rounded-[6px] border px-3 py-2.5 ${
-                    feature.active ? "border-emerald-200 bg-emerald-50" : "border-[#e6e8ee] bg-white"
-                  }`}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className={`shrink-0 w-7 h-7 rounded-[6px] flex items-center justify-center ${feature.active ? "bg-emerald-500 text-white" : "bg-gray-100 text-gray-400"}`}>
-                      <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={feature.icon} />
-                      </svg>
-                    </span>
-                    <span className="text-sm font-medium text-gray-800 truncate">{feature.name}</span>
-                  </div>
-                  <span className={`shrink-0 px-2 py-0.5 rounded-[6px] text-[11px] font-semibold ${feature.active ? "bg-emerald-100 text-emerald-700" : "bg-gray-100 text-gray-500"}`}>
-                    {feature.active ? "Yes" : "No"}
-                  </span>
-                </div>
-              ))}
-            </div>
+            <DetailGrid
+              columns={3}
+              items={[
+                { label: "Roadside", value: pit.roadside || "N/A" },
+                { label: "Manhole", value: pit.isManHole ? "Yes" : "No" },
+                { label: "Coupler", value: pit.isCoupler ? "Yes" : "No" },
+              ]}
+            />
 
             {/* Landmarks Section */}
             {pit.landmarks?.length > 0 && (

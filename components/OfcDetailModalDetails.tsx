@@ -1,6 +1,6 @@
 import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
-import { SpecCards } from "./DetailBits";
+import { DetailGrid, SpecCards } from "./DetailBits";
 import { collectMedia } from "@/lib/media";
 import { latText, lngText } from "@/lib/coord";
 
@@ -25,80 +25,46 @@ export function OfcDetailModalDetails({
         ]}
       />
 
-      {/* Detailed Info */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="space-y-4">
-          <h3 className="font-bold text-lg text-gray-800">Start Point Details</h3>
-          <div className="space-y-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">Pit Name</label>
-              <p className="text-lg font-semibold text-gray-900">{ofc.startManholePit?.name || 'N/A'}</p>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">Coordinates</label>
-              <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                <span className="break-all font-mono text-[12px] leading-snug text-gray-700">
-                  <span className="text-gray-500">Lat</span> {latText(ofc.startManholePit)}
-                  <span className="text-gray-500 ml-3">Long</span> {lngText(ofc.startManholePit)}
-                </span>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">Depth</label>
-                <p className="text-lg font-semibold text-gray-900">{ofc.startManholePit?.depth || 0}m</p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">Roadside</label>
-                <p className="text-lg font-semibold text-gray-900">{ofc.startManholePit?.roadside || 'N/A'}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="space-y-4">
-          <h3 className="font-bold text-lg text-gray-800">End Point Details</h3>
-          <div className="space-y-3">
-            <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">Pit Name</label>
-              <p className="text-lg font-semibold text-gray-900">{ofc.endManholePit?.name || 'N/A'}</p>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-600 mb-1">Coordinates</label>
-              <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-3 rounded-lg border border-gray-200">
-                <span className="break-all font-mono text-[12px] leading-snug text-gray-700">
-                  <span className="text-gray-500">Lat</span> {latText(ofc.endManholePit)}
-                  <span className="text-gray-500 ml-3">Long</span> {lngText(ofc.endManholePit)}
-                </span>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">Depth</label>
-                <p className="text-lg font-semibold text-gray-900">{ofc.endManholePit?.depth || 0}m</p>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-600 mb-1">Roadside</label>
-                <p className="text-lg font-semibold text-gray-900">{ofc.endManholePit?.roadside || 'N/A'}</p>
-              </div>
-            </div>
-          </div>
-        </div>
+      <div className="grid grid-cols-2 items-start gap-2.5">
+        <section className="min-w-0 space-y-1.5">
+          <h3 className="text-[13px] font-semibold text-gray-800">Start point</h3>
+          <DetailGrid
+            columns={2}
+            items={[
+              { label: "Pit", value: ofc.startManholePit?.name || "N/A" },
+              { label: "Depth", value: `${ofc.startManholePit?.depth || 0}m` },
+              { label: "Roadside", value: ofc.startManholePit?.roadside || "N/A" },
+              { label: "Lat", value: latText(ofc.startManholePit) },
+              { label: "Long", value: lngText(ofc.startManholePit) },
+            ]}
+          />
+        </section>
+        <section className="min-w-0 space-y-1.5">
+          <h3 className="text-[13px] font-semibold text-gray-800">End point</h3>
+          <DetailGrid
+            columns={2}
+            items={[
+              { label: "Pit", value: ofc.endManholePit?.name || "N/A" },
+              { label: "Depth", value: `${ofc.endManholePit?.depth || 0}m` },
+              { label: "Roadside", value: ofc.endManholePit?.roadside || "N/A" },
+              { label: "Lat", value: latText(ofc.endManholePit) },
+              { label: "Long", value: lngText(ofc.endManholePit) },
+            ]}
+          />
+        </section>
       </div>
 
-      <div className="space-y-3">
-        <h3 className="flex items-center gap-2 text-[13px] font-semibold text-gray-800">
-          <span className="w-1 h-4 rounded-full bg-gradient-to-b from-[#6B5FCF] to-sky-400" />
-          OFC readings
-        </h3>
-        <SpecCards
+      <section className="space-y-1.5">
+        <h3 className="text-[13px] font-semibold text-gray-800">OFC readings</h3>
+        <DetailGrid
+          columns={3}
           items={[
             { label: "Start reading", value: String(ofc.startReading || 0) },
             { label: "End reading", value: String(ofc.endReading || 0) },
             { label: "Reading used", value: String(ofc.readingUsed || 0) },
           ]}
         />
-      </div>
+      </section>
 
       <MediaGallery images={media.images} videos={media.videos} title="OFC media" />
       <StoredRecord

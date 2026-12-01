@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { MediaGallery } from "./MediaGallery";
 import { StoredRecord } from "./StoredRecord";
-import { SectionTitle, SpecCards, UploadDropzone } from "./DetailBits";
+import { DetailGrid, SectionTitle, SpecCards, UploadDropzone } from "./DetailBits";
 import { collectMedia } from "@/lib/media";
 import { coordPair, fullDecimal, latText, lngText } from "@/lib/coord";
 
@@ -90,56 +90,33 @@ export function PitCoordinateDetailModalDetails({
         </div>
       </div>
 
-      <div className="space-y-3">
-        <SectionTitle title="Trench" />
+      <section className="space-y-1.5">
+        <h3 className="text-[13px] font-semibold text-gray-800">Trench</h3>
         {isLoadingTrench ? (
-          <div className="rounded-[6px] border border-[#e6e8ee] bg-[#f6f7f9] p-4 animate-pulse space-y-2">
-            <div className="h-4 bg-gray-200 rounded w-2/3" />
-            <div className="h-3 bg-gray-200 rounded w-1/2" />
-          </div>
-        ) : trench ? (
-          <div className="bg-white border border-[#e6e8ee] rounded-[6px] overflow-hidden">
-            <div className="px-3 py-3 border-b border-[#eef0f3] bg-gradient-to-r from-[#faf9ff] to-[#f5f7ff]">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#6B5FCF]">Assigned trench</p>
-              <p className="text-base font-semibold text-gray-900 mt-0.5 truncate">{trench.name || "N/A"}</p>
-            </div>
-            <div className="grid grid-cols-2 divide-x divide-[#eef0f3]">
-              {[
-                ["Type", trench.trenchType || "N/A"],
-                ["Length", trench.trenchLength != null ? `${trench.trenchLength}m` : "N/A"],
-              ].map(([label, value]) => (
-                <div key={label} className="px-3 py-2.5 min-w-0">
-                  <p className="text-[11px] text-gray-500">{label}</p>
-                  <p className="text-sm font-semibold text-gray-900 mt-0.5 truncate">{value}</p>
-                </div>
-              ))}
-            </div>
-          </div>
+          <div className="h-14 animate-pulse rounded-lg border border-gray-200 bg-[#f6f7f9]" />
         ) : (
-          <div className="rounded-[6px] border border-[#e6e8ee] bg-[#f6f7f9] px-3 py-3">
-            <p className="text-sm font-semibold text-gray-800">No trench assigned</p>
-            <p className="text-xs text-gray-500 mt-0.5">This depth point is not linked to a trench</p>
-          </div>
+          <DetailGrid
+            columns={3}
+            items={[
+              { label: "Name", value: trench?.name || "Not assigned" },
+              { label: "Type", value: trench?.trenchType || "N/A" },
+              { label: "Length", value: trench?.trenchLength != null ? `${trench.trenchLength}m` : "N/A" },
+            ]}
+          />
         )}
-      </div>
+      </section>
 
-      {(pitCoordinate.prevCoordinate || pitCoordinate.nextCoordinate) && (
-        <div className="space-y-3">
-          <SectionTitle title="Connections" />
-          <div className="grid grid-cols-2 gap-2">
-            {[
-              ["Previous", pitCoordinate.prevCoordinate?.name],
-              ["Next", pitCoordinate.nextCoordinate?.name],
-            ]
-              .filter(([, value]) => value)
-              .map(([label, value]) => (
-                <div key={label} className="rounded-[6px] border border-[#e6e8ee] bg-white px-3 py-2.5">
-                  <p className="text-[11px] text-gray-500">{label}</p>
-                  <p className="text-sm font-semibold text-gray-900 truncate mt-0.5">{value}</p>
-                </div>
-              ))}
-          </div>
-        </div>
+      {(pitCoordinate.prevCoordinate?.name || pitCoordinate.nextCoordinate?.name) && (
+        <section className="space-y-1.5">
+          <h3 className="text-[13px] font-semibold text-gray-800">Connections</h3>
+          <DetailGrid
+            columns={2}
+            items={[
+              { label: "Previous", value: pitCoordinate.prevCoordinate?.name || "N/A" },
+              { label: "Next", value: pitCoordinate.nextCoordinate?.name || "N/A" },
+            ].filter((item) => item.value !== "N/A")}
+          />
+        </section>
       )}
 
       <StoredRecord

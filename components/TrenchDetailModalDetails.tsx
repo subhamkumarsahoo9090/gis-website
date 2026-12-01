@@ -107,34 +107,18 @@ export function TrenchDetailModalDetails({
         />
       </div>
 
-      {/* Acquisition Details */}
       {trench.isAcquire && (
-        <div className="space-y-4">
-          <h3 className="font-bold text-lg text-gray-800">Acquisition Details</h3>
-          <div className="bg-white p-3 rounded-[6px] border border-[#e6e8ee]">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-purple-100 text-purple-600 flex items-center justify-center">
-                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              </div>
-              <div>
-                <span className="font-semibold text-gray-800">Acquired From</span>
-                <p className="text-sm text-gray-600">{trench.acquireFrom || 'N/A'}</p>
-              </div>
-            </div>
-          </div>
-        </div>
+        <section className="space-y-1.5">
+          <h3 className="text-[13px] font-semibold text-gray-800">Acquisition</h3>
+          <DetailGrid columns={2} items={[{ label: "Acquired from", value: shown(trench.acquireFrom) }]} />
+        </section>
       )}
 
-      {/* Remarks */}
       {trench.remarks && (
-        <div className="space-y-4">
-          <h3 className="font-bold text-lg text-gray-800">Remarks</h3>
-          <div className="bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-xl border border-gray-200">
-            <p className="text-gray-700">{trench.remarks}</p>
-          </div>
-        </div>
+        <section className="space-y-1.5">
+          <h3 className="text-[13px] font-semibold text-gray-800">Remarks</h3>
+          <DetailGrid columns={2} items={[{ label: "Note", value: shown(trench.remarks) }]} />
+        </section>
       )}
 
       {/* Upload Media Section */}
