@@ -1,4 +1,6 @@
-/** Reads KMZ, KML, and ZIP archives. KML colors are aabbggrr, so they are swapped into normal hex before drawing. */
+/** Reads KMZ, KML, ZIP, RAR, TAB, SHP, and DBF. KML colors are aabbggrr, so they are swapped into normal hex before drawing. */
+
+import { isGisFileName, parseVectorEntries } from "./vectorFiles";
 
 export type KmlAttribute = { label: string; value: string };
 
@@ -562,8 +564,43 @@ async function readPackage(
   return { xml: unpacked.xml, icons };
 }
 
-export async function parseMapFile(file: File): Promise<ParsedKml> {
-  const packed = await readPackage(new Uint8Array(await file.arrayBuffer()), file.name);
+const VECTOR_FILE = /\.(shp|shx|dbf|prj|cpg|tab|map|dat|id)$/i;
+
+async function vectorPayload(data: Uint8Array, fileName: string, depth = 0): Promise<{ name: string; bytes: Uint8Array }[] | null> {
+  if (depth > 2) return null;
+  const zip = data.length > 3 && data[0] === 0x50 && data[1] === 0x4b;
+  const rar = isRar(data);
+  if (!zip && !rar) return null;
+  if (rar) {
+    const files = await rarEntries(data);
+    const direct = files.filter((entry) => VECTOR_FILE.test(entry.name));
+    if (direct.length) return direct;
+    const nested = files.find((entry) => /\.(zip|rar)$/i.test(entry.name));
+    return nested ? vectorPayload(nested.bytes, nested.name, depth + 1) : null;
+  }
+  const raw = zipEntries(data);
+  const wanted = raw.filter((entry) => VECTOR_FILE.test(entry.name));
+  if (wanted.length) {
+    const files: { name: string; bytes: Uint8Array }[] = [];
+    for (const entry of wanted) files.push({ name: entry.name, bytes: await unpack(entry) });
+    return files;
+  }
+  const nested = raw.find((entry) => /\.(zip|rar)$/i.test(entry.name));
+  if (!nested) return null;
+  return vectorPayload(await unpack(nested), nested.name, depth + 1);
+}
+
+export async function parseMapFile(file: File, extras: File[] = []): Promise<ParsedKml> {
+  if (extras.length > 0 || isGisFileName(file.name)) {
+    const entries = await Promise.all(
+      [file, ...extras].map(async (item) => ({ name: item.name, bytes: new Uint8Array(await item.arrayBuffer()) }))
+    );
+    return parseVectorEntries(entries);
+  }
+  const data = new Uint8Array(await file.arrayBuffer());
+  const vector = await vectorPayload(data, file.name);
+  if (vector?.length) return parseVectorEntries(vector);
+  const packed = await readPackage(data, file.name);
   const parsed = parseKml(packed.xml);
   if (!parsed.features.length) throw new Error("This file has no lines, points, or areas to draw.");
   const icons: Record<string, KmlIconAsset> = {};

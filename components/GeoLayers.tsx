@@ -1,7 +1,8 @@
 "use client";
 
 import { ReactNode } from "react";
-import { Marker, Polyline, Popup } from "react-leaflet";
+import { Marker, Polyline } from "react-leaflet";
+import { InfoPopup } from "./InfoPopup";
 import L from "leaflet";
 import { markerPosition } from "@/lib/coord";
 
@@ -36,7 +37,7 @@ export function PointMarkers({
         if (!position) return null;
         return (
           <Marker key={item._id} position={position} icon={icon} {...remember(kind, item._id)}>
-            <Popup maxWidth={320}>{popup(item)}</Popup>
+            <InfoPopup maxWidth={320}>{popup(item)}</InfoPopup>
           </Marker>
         );
       })}
@@ -67,7 +68,7 @@ export function SpanLines({
             pathOptions={{ color: "#5d4037", weight: 4, opacity: 0.9 }}
             {...remember(kind, span._id)}
           >
-            <Popup maxWidth={320}>{popup(span)}</Popup>
+            <InfoPopup maxWidth={320}>{popup(span)}</InfoPopup>
           </Polyline>
         );
       })}

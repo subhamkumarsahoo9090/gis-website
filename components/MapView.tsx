@@ -1,6 +1,7 @@
 "use client";
 
-import { MapContainer, TileLayer, Marker, Popup, useMap, Polyline, LayersControl } from "react-leaflet";
+import { MapContainer, TileLayer, Marker, useMap, Polyline, LayersControl } from "react-leaflet";
+import { InfoPopup } from "./InfoPopup";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
@@ -187,6 +188,20 @@ function remember(kind: string, id: string) {
   };
 }
 
+/** Adds the hand cursor class to the map while the info tool is on, and closes any open popup when it goes off. */
+function InfoModeCursor({ active }: { active: boolean }) {
+  const map = useMap();
+  useEffect(() => {
+    const el = map.getContainer();
+    el.classList.toggle("map-info-mode", active);
+    if (!active) map.closePopup();
+    return () => {
+      el.classList.remove("map-info-mode");
+    };
+  }, [map, active]);
+  return null;
+}
+
 function PopupMemory() {
   const map = useMap();
   useEffect(() => {
@@ -301,7 +316,8 @@ interface MapViewProps {
 }
 
 export default function MapView({ pitData, manholeData, ofcData, trenchData, couplerData, pitCoordinate, blowingManholes, rackData = [], poleData = [], spanData = [], fdpaData = [], networkAssets = [], landbaseData = [] }: { pitData: any[]; manholeData: any[]; ofcData: any[]; trenchData: any[]; couplerData: any[]; pitCoordinate: any[]; blowingManholes: any[]; rackData?: Rack[]; poleData?: any[]; spanData?: any[]; fdpaData?: any[]; networkAssets?: any[]; landbaseData?: any[] }) {
-  const { layers, mapFocus, showMapHome, landbaseVisible, depthPick, setDepthPick } = useAuth();
+  const { layers, mapFocus, showMapHome, landbaseVisible, depthPick, setDepthPick, infoMode } = useAuth();
+  const inspect = infoMode && !depthPick;
   const iconUrls = useMapIcons();
   const markerIcons = useMemo(() => {
     const pick = (key: string, fallback: L.DivIcon) => (iconUrls[key] ? backendIcon(iconUrls[key]) : fallback);
@@ -664,6 +680,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
           </LayersControl.BaseLayer>
         </LayersControl>
         <MapCamera />
+        <InfoModeCursor active={inspect} />
         <PopupMemory />
         <AreaFocusLayer />
         <DepthAreaSelect
@@ -675,13 +692,13 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
         <ExternalDataLayer />
 
         {/* <Marker position={DEFAULT_CENTER}>
-          <Popup>
+          <InfoPopup>
             <div className="text-sm">
               <strong>Sample Location</strong>
               <br />
               Coordinates: {DEFAULT_CENTER[0]}, {DEFAULT_CENTER[1]}
             </div>
-          </Popup>
+          </InfoPopup>
         </Marker> */}
 
         {/* Pit Markers with Summary Popups */}
@@ -692,22 +709,22 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
             icon={group.length > 1 ? stackedIcon(iconUrls.pit, group.length) : markerIcons.pit}
             {...remember("pit", group[0]._id)}
           >
-            <Popup maxWidth={320}>
+            <InfoPopup maxWidth={320}>
               {group.length > 1 ? (
                 <StackedPitsPopup pits={group} onMoreClick={handleMoreClick} />
               ) : (
                 <PitSummaryPopup pit={group[0]} onMoreClick={handleMoreClick} />
               )}
-            </Popup>
+            </InfoPopup>
           </Marker>
         ))}
         {layers.Rack && asList(rackData)
           .filter((rack) => markerPosition(rack))
           .map((rack) => (
             <Marker key={rack._id} position={markerPosition(rack)!} icon={markerIcons.rack} {...remember("rack", rack._id)}>
-              <Popup maxWidth={320}>
+              <InfoPopup maxWidth={320}>
                 <RackSummaryPopup rack={rack} onMoreClick={setSelectedRack} />
-              </Popup>
+              </InfoPopup>
             </Marker>
           ))}
 
@@ -745,7 +762,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
               icon={iconUrls[layerId] ? backendIcon(iconUrls[layerId]) : letterIcon("L", "#6B5FCF", "rgba(107, 95, 207, 0.6)")}
               {...remember("landbase", item._id)}
             >
-              <Popup maxWidth={320}>{assetPopup("landbase", item)}</Popup>
+              <InfoPopup maxWidth={320}>{assetPopup("landbase", item)}</InfoPopup>
             </Marker>
           );
         })}
@@ -758,9 +775,9 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
             icon={markerIcons.manhole}
             {...remember("manhole", manhole._id)}
           >
-            <Popup maxWidth={320}>
+            <InfoPopup maxWidth={320}>
               <ManholeSummaryPopup manhole={manhole} onMoreClick={handleManholeMoreClick} />
-            </Popup>
+            </InfoPopup>
           </Marker>
         ))}
 
@@ -790,7 +807,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                 icon={markerIcons.ofcStart}
                 {...remember("ofc-start", ofc._id)}
               >
-                <Popup maxWidth={320}>
+                <InfoPopup maxWidth={320}>
                   <div className="text-sm">
                     <strong className="text-green-600">Start Point</strong>
                     <br />
@@ -798,7 +815,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                     <br />
                     <OFCSummaryPopup ofc={ofc} onMoreClick={handleOfcMoreClick} pointStatus="start" />
                   </div>
-                </Popup>
+                </InfoPopup>
               </Marker>
 
               {/* End Point Marker */}
@@ -807,7 +824,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                 icon={markerIcons.ofcEnd}
                 {...remember("ofc-end", ofc._id)}
               >
-                <Popup maxWidth={320}>
+                <InfoPopup maxWidth={320}>
                   <div className="text-sm">
                     <strong className="text-red-600">End Point</strong>
                     <br />
@@ -815,7 +832,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                     <br />
                     <OFCSummaryPopup ofc={ofc} onMoreClick={handleOfcMoreClick} pointStatus="end" />
                   </div>
-                </Popup>
+                </InfoPopup>
               </Marker>
             </div>
           );
@@ -847,6 +864,7 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                       target.options.gisId = trench._id;
                     },
                     click: (event) => {
+                      if (!inspect) return;
                       const line = event.target as L.Polyline;
                       const at = (event as L.LeafletMouseEvent).latlng;
                       if (selectedTrenchId !== trench._id) setSelectedTrenchId(trench._id);
@@ -857,13 +875,13 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                     }
                   }}
                 >
-                  <Popup maxWidth={320}>
+                  <InfoPopup maxWidth={320}>
                     <TrenchLineSummaryPopup
                       trench={trench}
                       onMoreClick={handleTrenchMoreClick}
                       onGraph={handleTrenchGraph}
                     />
-                  </Popup>
+                  </InfoPopup>
                 </Polyline>
               )}
 
@@ -873,13 +891,13 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                   icon={markerIcons.trenchStart}
                   {...remember("trench-start", trench._id)}
                 >
-                  <Popup maxWidth={320}>
+                  <InfoPopup maxWidth={320}>
                     <PitSummaryPopup
                       pit={trench.startPit}
                       caption="Trench Start"
                       onMoreClick={handleTrenchMoreClick1}
                     />
-                  </Popup>
+                  </InfoPopup>
                 </Marker>
               )}
 
@@ -889,13 +907,13 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
                   icon={markerIcons.trenchEnd}
                   {...remember("trench-end", trench._id)}
                 >
-                  <Popup maxWidth={320}>
+                  <InfoPopup maxWidth={320}>
                     <PitSummaryPopup
                       pit={trench.endPit}
                       caption="Trench End"
                       onMoreClick={handleTrenchMoreClick1}
                     />
-                  </Popup>
+                  </InfoPopup>
                 </Marker>
               )}
 
@@ -918,9 +936,9 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
             icon={markerIcons.coupler}
             {...remember("coupler", coupler._id)}
           >
-            <Popup maxWidth={320}>
+            <InfoPopup maxWidth={320}>
               <CouplerSummaryPopup coupler={coupler} onMoreClick={handleCouplerMoreClick} />
-            </Popup>
+            </InfoPopup>
           </Marker>
         ))}
 
@@ -933,9 +951,9 @@ export default function MapView({ pitData, manholeData, ofcData, trenchData, cou
             icon={markerIcons.blowingManhole}
             {...remember("blowing", blowingManhole._id)}
           >
-            <Popup maxWidth={320}>
+            <InfoPopup maxWidth={320}>
               <BlowingSummaryPopup blowingManhole={blowingManhole} onMoreClick={handleBlowingManholeMoreClick} />
-            </Popup>
+            </InfoPopup>
           </Marker>
           )
         ))}

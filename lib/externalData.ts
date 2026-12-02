@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import api from "@/lib/axios";
 import { API_ROUTES } from "@/lib/apiRoutes";
 import { parseMapFile, type KmlColorCount, type KmlFeature, type KmlIconAsset, type ParsedKml } from "./kml";
+import { packForUpload, primaryUpload } from "./vectorFiles";
 
 export type ExternalFile = {
   id: string;
@@ -313,13 +314,15 @@ function withParsed(saved: ExternalFile, parsed: ParsedKml): ExternalFile {
   };
 }
 
-export function addExternalFile(file: File) {
+export function addExternalFile(input: File | File[]) {
+  const files = Array.isArray(input) ? input : [input];
   return enqueue(async () => {
-    const parsed = await parseMapFile(file);
+    const file = primaryUpload(files);
+    const parsed = await parseMapFile(file, files.filter((item) => item !== file));
     const summary = stamp("pending", parsed);
     let saved: ExternalFile;
     try {
-      saved = await saveOnServer(file, summary);
+      saved = await saveOnServer(await packForUpload(files, file), summary);
     } catch (error) {
       throw apiMessage(error, "Could not save that file.");
     }

@@ -1,5 +1,6 @@
 import React from 'react'
-import { Marker, Popup } from 'react-leaflet'
+import { Marker } from 'react-leaflet'
+import { InfoPopup } from "../InfoPopup";
 import L from "leaflet";
 import { markerPosition } from "@/lib/coord";
 
@@ -55,9 +56,9 @@ const PitCoordinateMarker: React.FC<PitCoordinateProps> = ({children, pitCoordin
     iconAnchor: [24, 24],
   })}
 >
-  <Popup maxWidth={320}>
+  <InfoPopup maxWidth={320}>
     {children}
-  </Popup>
+  </InfoPopup>
 </Marker>
   )
 }

@@ -15,8 +15,9 @@ import {
   useExternalData,
   type ExternalFile,
 } from "@/lib/externalData";
+import { groupUploadFiles, primaryUpload, UPLOAD_ACCEPT, UPLOAD_PATTERN } from "@/lib/vectorFiles";
 
-type ExtensionFilter = "all" | "kmz" | "kml" | "zip" | "rar";
+type ExtensionFilter = "all" | "kmz" | "kml" | "tab" | "shp" | "dbf" | "zip" | "rar";
 
 function formatSize(bytes: number) {
   if (bytes < 1024) return `${bytes} B`;
@@ -25,9 +26,13 @@ function formatSize(bytes: number) {
 }
 
 function extensionOf(name: string): ExtensionFilter | "other" {
+  const packed = name.toLowerCase().match(/\.(shp|tab|dbf|map|dat)\.zip$/);
+  if (packed) return extensionOf(`x.${packed[1]}`);
   const match = name.toLowerCase().match(/\.([a-z0-9]+)$/);
   const ext = match?.[1];
-  if (ext === "kmz" || ext === "kml" || ext === "zip" || ext === "rar") return ext;
+  if (ext === "kmz" || ext === "kml" || ext === "zip" || ext === "rar" || ext === "tab" || ext === "shp" || ext === "dbf") return ext;
+  if (ext === "map" || ext === "mif") return "tab";
+  if (ext === "dat") return "dbf";
   return "other";
 }
 
@@ -38,7 +43,7 @@ function matchesQuery(file: ExternalFile, query: string) {
   return name.includes(q) || extensionOf(file.fileName).includes(q);
 }
 
-const FILTERS: ExtensionFilter[] = ["all", "kmz", "kml", "zip", "rar"];
+const FILTERS: ExtensionFilter[] = ["all", "kmz", "kml", "tab", "shp", "dbf", "zip", "rar"];
 
 export function ExternalDataPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { files, ready, focus } = useExternalData();
@@ -84,6 +89,9 @@ export function ExternalDataPanel({ open, onClose }: { open: boolean; onClose: (
       all: matched.length,
       kmz: matched.filter((file) => extensionOf(file.fileName) === "kmz").length,
       kml: matched.filter((file) => extensionOf(file.fileName) === "kml").length,
+      tab: matched.filter((file) => extensionOf(file.fileName) === "tab").length,
+      shp: matched.filter((file) => extensionOf(file.fileName) === "shp").length,
+      dbf: matched.filter((file) => extensionOf(file.fileName) === "dbf").length,
       zip: matched.filter((file) => extensionOf(file.fileName) === "zip").length,
       rar: matched.filter((file) => extensionOf(file.fileName) === "rar").length,
     };
@@ -96,12 +104,12 @@ export function ExternalDataPanel({ open, onClose }: { open: boolean; onClose: (
   };
 
   const upload = async (list: File[]) => {
-    const accepted = list.filter((file) => /\.(kml|kmz|zip|rar)$/i.test(file.name));
+    const accepted = groupUploadFiles(list).filter((group) => group.some((file) => UPLOAD_PATTERN.test(file.name)));
     if (!accepted.length) {
-      showErrorToast("Upload a KMZ, KML, ZIP, or RAR file.");
+      showErrorToast("Upload a KMZ, KML, TAB, SHP, DBF, ZIP, or RAR file.");
       return;
     }
-    if (accepted.some((file) => file.size > 30 * 1024 * 1024)) {
+    if (accepted.some((group) => group.some((file) => file.size > 30 * 1024 * 1024))) {
       showErrorToast("Each file needs to be under 30 MB.");
       return;
     }
@@ -109,10 +117,11 @@ export function ExternalDataPanel({ open, onClose }: { open: boolean; onClose: (
     setApplied("");
     setExtension("all");
     setBusy(true);
-    for (const file of accepted) {
+    for (const group of accepted) {
+      const file = primaryUpload(group);
       const toastId = showLoadingToast(`Reading ${file.name}…`);
       try {
-        await addExternalFile(file);
+        await addExternalFile(group);
         dismissToast(toastId);
         showSuccessToast(`${file.name} is on the map`);
         goToMap();
@@ -162,7 +171,7 @@ export function ExternalDataPanel({ open, onClose }: { open: boolean; onClose: (
                   {countLabel}
                 </span>
               </div>
-              <p className="mt-0.5 truncate text-xs text-gray-500">Upload KMZ, KML, ZIP, or RAR and show them on the map</p>
+              <p className="mt-0.5 text-xs text-gray-500">Upload KMZ, KML, TAB, SHP, DBF, ZIP, or RAR</p>
             </div>
             <button
               type="button"
@@ -203,15 +212,15 @@ export function ExternalDataPanel({ open, onClose }: { open: boolean; onClose: (
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold text-gray-900">
-                    {busy ? "Reading file…" : dragOver ? "Drop to import" : "Upload KMZ, KML, ZIP, or RAR"}
+                    {busy ? "Reading file…" : dragOver ? "Drop to import" : "Upload KMZ, KML, TAB, SHP, or DBF"}
                   </span>
-                  <span className="block text-xs text-gray-500">Lines and points keep the colors stored in the file</span>
+                  <span className="block text-xs text-gray-500">Select a TAB or SHP set together, or zip the files</span>
                 </span>
               </button>
               <input
                 ref={inputRef}
                 type="file"
-                accept=".kml,.kmz,.zip,.rar,application/vnd.google-earth.kml+xml,application/vnd.google-earth.kmz,application/vnd.rar"
+                accept={UPLOAD_ACCEPT}
                 multiple
                 className="hidden"
                 onChange={(event) => {
@@ -280,7 +289,7 @@ export function ExternalDataPanel({ open, onClose }: { open: boolean; onClose: (
             {!ready && <p className="px-1 py-8 text-center text-sm text-gray-500">Loading saved files…</p>}
             {ready && files.length === 0 && (
               <p className="px-2 py-8 text-center text-sm leading-5 text-gray-500">
-                No files yet. Upload a KMZ, ZIP, or RAR and it will draw here with the same colors as the file.
+                No files yet. Upload a KMZ, TAB, SHP, DBF, ZIP, or RAR and it will draw here.
               </p>
             )}
             {ready && files.length > 0 && shown.length === 0 && (

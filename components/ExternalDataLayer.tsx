@@ -4,6 +4,7 @@ import { useMap } from "react-leaflet";
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import { useExternalData, type ExternalFile } from "@/lib/externalData";
+import { useAuth } from "@/context/contextProvider";
 import type { KmlFeature, KmlIconAsset } from "@/lib/kml";
 
 const ICON_PX = 14;
@@ -519,6 +520,9 @@ function iconFor(feature: KmlFeature, icons: Record<string, KmlIconAsset> | unde
 
 export function ExternalDataLayer() {
   const { files, focus } = useExternalData();
+  const { infoMode } = useAuth();
+  const infoModeRef = useRef(infoMode);
+  infoModeRef.current = infoMode;
   const map = useMap();
   const target = files.find((file) => file.id === focus?.id);
   const [preparing, setPreparing] = useState(false);
@@ -546,6 +550,7 @@ export function ExternalDataLayer() {
       sketch = new ExternalSketch(points, lines);
       map.addLayer(sketch);
       const onClick = (event: L.LeafletMouseEvent) => {
+        if (!infoModeRef.current) return;
         const targetNode = event.originalEvent?.target as HTMLElement | null;
         if (targetNode?.closest?.(".leaflet-marker-icon, .leaflet-popup, .leaflet-interactive")) return;
         const html = sketch?.pick(event.latlng);

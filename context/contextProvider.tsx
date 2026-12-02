@@ -25,6 +25,9 @@ interface AppContextType {
   showMapHome: () => void;
   depthPick: boolean;
   setDepthPick: Dispatch<SetStateAction<boolean>>;
+  /** When on, a click or tap on a map item opens its detail panel. */
+  infoMode: boolean;
+  setInfoMode: Dispatch<SetStateAction<boolean>>;
   layers: {
     PIT: boolean;
     Manhole: boolean;
@@ -105,6 +108,7 @@ export const AppContextProvider = ({ children }: { children: ReactNode }) => {
   const [mapFocus, setMapFocus] = useState<MapFocus | null>(null);
   const [mapHome, setMapHome] = useState(0);
   const [depthPick, setDepthPick] = useState(false);
+  const [infoMode, setInfoMode] = useState(false);
   const [landbaseVisible, setLandbaseVisible] = useState<Record<string, boolean>>({});
   const [viewReady, setViewReady] = useState(false);
 
@@ -179,6 +183,8 @@ export const AppContextProvider = ({ children }: { children: ReactNode }) => {
       showMapHome,
       depthPick,
       setDepthPick,
+      infoMode,
+      setInfoMode,
       layers,
       toggleLayer,
       pitUpdateFlag,

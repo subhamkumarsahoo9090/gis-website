@@ -18,7 +18,7 @@ export function Header({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { setMapFocus, showMapHome } = useAuth();
+  const { setMapFocus, showMapHome, infoMode, setInfoMode } = useAuth();
   const [searchValue, setSearchValue] = useState("");
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [showSearchDropdown, setShowSearchDropdown] = useState(false);
@@ -268,6 +268,24 @@ export function Header({
           </form>
         
         <div className="app-header-actions flex items-center space-x-3">
+          {pathname === "/" && (
+            <button
+              type="button"
+              onClick={() => setInfoMode((on) => !on)}
+              aria-pressed={infoMode}
+              title={infoMode ? "Info on — click a map item to open its details" : "Info — click a map item to open its details"}
+              aria-label={infoMode ? "Turn off map item details" : "Turn on map item details"}
+              className={`grid h-8 w-8 shrink-0 place-items-center rounded-[6px] transition ${
+                infoMode ? "bg-white text-[#534686]" : "text-white hover:bg-white/15"
+              }`}
+            >
+              <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                <circle cx="12" cy="12" r="9" />
+                <path strokeLinecap="round" d="M12 16v-4" />
+                <path strokeLinecap="round" strokeLinejoin="round" d="M12 8h.01" />
+              </svg>
+            </button>
+          )}
           {/* Customer Support Icon */}
           <button
             className={`relative rounded-[6px] p-1.5 transition ${showSupport ? "bg-white/20" : "hover:bg-white/15"}`}

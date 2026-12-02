@@ -72,6 +72,22 @@ body {
   cursor: progress;
 }
 
+/* Info tool off: map items use the map cursor, so a click does not look like it opens details. */
+.leaflet-container:not(.map-info-mode) .leaflet-interactive,
+.leaflet-container:not(.map-info-mode) .leaflet-marker-icon,
+.leaflet-container:not(.map-info-mode):not(.leaflet-crosshair) .leaflet-marker-icon * {
+  cursor: inherit !important;
+}
+
+/* Info tool on: pointing hand, including while the map is in its grab state. */
+.leaflet-container.map-info-mode.leaflet-grab,
+.leaflet-container.map-info-mode.leaflet-touch-drag,
+.leaflet-container.map-info-mode .leaflet-interactive,
+.leaflet-container.map-info-mode .leaflet-marker-icon,
+.leaflet-container.map-info-mode .leaflet-marker-icon * {
+  cursor: pointer !important;
+}
+
 .kml-map-loading {
   position: absolute;
   z-index: 800;
